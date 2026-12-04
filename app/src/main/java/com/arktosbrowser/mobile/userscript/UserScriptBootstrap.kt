@@ -9,7 +9,11 @@ import com.arktosbrowser.mobile.preference.UserPreferences
 import com.arktosbrowser.mobile.uniffi.ArktosStore
 import com.arktosbrowser.mobile.view.GmConnectPolicy
 import com.arktosbrowser.mobile.view.ProxyUtils
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
@@ -58,7 +62,10 @@ class UserScriptBootstrap @Inject constructor(
     // @require bodies cached per script — key on name, invalidated on
     // version change.
     private val requirementCache = ConcurrentHashMap<String, Pair<String?, String>>()
-    private val http = OkHttpClient()
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
 
     /**
      * The complete document-start script for [entries] on [transport],
@@ -85,7 +92,7 @@ class UserScriptBootstrap @Inject constructor(
                 // Stored as JSON text per key — a string the runtime
                 // parses into the synchronous value snapshot.
                 .put("values", valuesJson(e.name))
-            val body = requirementsFor(e) + "\n" + unescape(e.code)
+            val body = bodyWithRequirements(e)
             sb.append("__arktosExec(")
                 .append(meta.toString()).append(',')
                 .append(JSONObject.quote(body))
@@ -126,6 +133,9 @@ class UserScriptBootstrap @Inject constructor(
         "{}"
     }
 
+    internal fun bodyWithRequirements(e: JavaScriptEntry): String =
+        requirementsFor(e) + "\n" + unescape(e.code)
+
     private fun requirementsFor(e: JavaScriptEntry): String {
         val reqs = csv(e.requirements)
         if (reqs.isEmpty()) return ""
@@ -138,13 +148,31 @@ class UserScriptBootstrap @Inject constructor(
                     .apply { if (proxy != null) proxy(proxy) }
                     .build()
                 client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-                    resp.body.string().let { sb.append(it).append('\n') }
+                    resp.body.byteStream().use { stream ->
+                        sb.append(readLimited(stream)).append('\n')
+                    }
                 }
             } catch (ex: Exception) {
                 logger.log(TAG, "@require fetch failed for ${e.name}: $url")
             }
         }
         return sb.toString().also { requirementCache[e.name] = e.version to it }
+    }
+
+    private fun readLimited(stream: InputStream): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_REQUIREMENT_BYTES) {
+                throw IOException("@require response exceeds the size cap")
+            }
+            out.write(buffer, 0, read)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
     }
 
     /**
@@ -164,6 +192,7 @@ class UserScriptBootstrap @Inject constructor(
 
     companion object {
         private const val TAG = "UserScriptBootstrap"
+        private const val MAX_REQUIREMENT_BYTES = 4 * 1024 * 1024
 
         /**
          * WebView transport: the `WebMessageListener` postMessage object

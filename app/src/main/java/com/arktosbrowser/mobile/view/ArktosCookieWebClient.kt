@@ -36,6 +36,7 @@ import com.arktosbrowser.mobile.controller.UIController
 import com.arktosbrowser.mobile.database.javascript.JavaScriptEntry
 import com.arktosbrowser.mobile.database.javascript.JavaScriptRepository
 import com.arktosbrowser.mobile.di.DatabaseScheduler
+import com.arktosbrowser.mobile.di.NetworkScheduler
 import com.arktosbrowser.mobile.di.injector
 import com.arktosbrowser.mobile.engine.LoadStatus
 import com.arktosbrowser.mobile.extensions.resizeAndShow
@@ -54,6 +55,7 @@ import com.arktosbrowser.mobile.ssl.SslWarningGate
 import com.arktosbrowser.mobile.ssl.SslWarningPreferences
 import com.arktosbrowser.mobile.translate.TranslateBridge
 import com.arktosbrowser.mobile.uniffi.RequestVerdict
+import com.arktosbrowser.mobile.userscript.UserScriptBootstrap
 import com.arktosbrowser.mobile.utils.ERROR_PAGE_ORIGIN
 import com.arktosbrowser.mobile.utils.IntentUtils
 import com.arktosbrowser.mobile.view.ProxyUtils
@@ -65,16 +67,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Scheduler
 import io.reactivex.rxjava3.subjects.PublishSubject
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import java.io.*
 import java.net.URISyntaxException
-import java.net.URL
 import java.util.*
 import java.util.regex.Pattern
 import javax.inject.Inject
-import javax.net.ssl.HttpsURLConnection
 
 
 class ArktosCookieWebClient(
@@ -142,6 +139,8 @@ class ArktosCookieWebClient(
     @Inject internal lateinit var setWidenView: SetWidenViewport
     @Inject internal lateinit var javascriptRepository: JavaScriptRepository
     @Inject @field:DatabaseScheduler internal lateinit var databaseScheduler: Scheduler
+    @Inject @field:NetworkScheduler internal lateinit var networkScheduler: Scheduler
+    @Inject internal lateinit var userScriptBootstrap: UserScriptBootstrap
     @Inject internal lateinit var blocklistLoader: BlocklistLoader
     @Inject internal lateinit var rankListLoader: RankListLoader
     @Inject internal lateinit var siteSettings: SiteSettings
@@ -522,7 +521,6 @@ class ArktosCookieWebClient(
             return false
         }
 
-    @OptIn(DelicateCoroutinesApi::class)
     override fun onPageCommitVisible(view: WebView?, url: String?) {
         // Modern path: the UserScriptEngine document-start bootstrap
         // handles injection. Keep the legacy evaluateJavascript path
@@ -531,69 +529,34 @@ class ArktosCookieWebClient(
             super.onPageCommitVisible(view, url)
             return
         }
-        var jsList = emptyList<JavaScriptEntry>()
-        javascriptRepository.lastHundredVisitedJavaScriptEntries()
-            .subscribe { list ->
-                jsList = list
-            }
-
-        for(i in jsList){
-            for(x in i.include!!.split(",")) {
-                if (view?.url?.matches(x.toRegex()) == true) {
-                    GlobalScope.launch {
-                        var requirementJS = ""
-                        if (!i.requirements.isNullOrEmpty()) {
-                            val requirementList = (i.requirements as CharSequence).split(",").map { it.trim() }
-                            try {
-                                // Route requirement fetches through the
-                                // configured proxy — a raw connection would
-                                // bypass Tor/I2P/manual proxying.
-                                val proxy = ProxyUtils.connectionProxy(userPreferences)
-                                for (req in requirementList) {
-                                    val requirementUrl = URL(req)
-                                    val urlConnection: HttpsURLConnection = (
-                                        if (proxy != null) requirementUrl.openConnection(proxy)
-                                        else requirementUrl.openConnection()) as HttpsURLConnection
-                                    val br = BufferedReader(InputStreamReader(urlConnection.getInputStream()))
-                                    var line: String?
-                                    val builder = java.lang.StringBuilder()
-                                    while (br.readLine().also { line = it } != null) {
-                                        builder.append(line)
-                                    }
-                                    requirementJS += builder
-                                }
-
-                                activity.runOnUiThread {
-                                    view.evaluateJavascript(
-                                        requirementJS, null
-                                    )
-                                }
-
-                            } catch (e: IOException) {
-                                e.printStackTrace()
-                            }
-
+        val pageUrl = view?.url ?: url
+        if (!pageUrl.isNullOrEmpty()) {
+            javascriptRepository.lastHundredVisitedJavaScriptEntries()
+                .subscribeOn(databaseScheduler)
+                .observeOn(networkScheduler)
+                .subscribe({ entries ->
+                    entries.forEach { entry ->
+                        if (legacyScriptRunsOn(entry, pageUrl)) {
+                            val script = userScriptBootstrap.bodyWithRequirements(entry)
                             activity.runOnUiThread {
-                                view.evaluateJavascript(
-                                    i.code.replace("""\"""", """"""")
-                                        .replace("\\n", System.lineSeparator())
-                                        .replace("\\t", "")
-                                        .replace("\\u003C", "<")
-                                        .replace("""/"""", """"""")
-                                        .replace("""//"""", """/"""")
-                                        .replace("""\\'""", """\'""")
-                                        .replace("""\\""""", """\"""""), null
-                                )
+                                if (view?.url == pageUrl) {
+                                    view.evaluateJavascript(script, null)
+                                }
                             }
                         }
                     }
-
-                    break
-                }
-            }
+                }, { error ->
+                    logger.log(TAG, "legacy userscript injection failed", error)
+                })
         }
         super.onPageCommitVisible(view, url)
     }
+
+    private fun legacyScriptRunsOn(entry: JavaScriptEntry, pageUrl: String): Boolean =
+        GmConnectPolicy.runsOn(csvEntries(entry.include), csvEntries(entry.exclude), pageUrl)
+
+    private fun csvEntries(raw: String?): List<String> =
+        raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
 
     override fun onLoadResource(view: WebView?, url: String?) {
         //TODO: explore whether this fixes patchy js load on cached reload

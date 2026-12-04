@@ -13,6 +13,10 @@ When you add an entry here, mirror it in the HTML page.
   accessible bookmark/history/download row links, an onboarding page
   title, semantic centering instead of the deprecated center element,
   and removal of dead commented-out prototype markup.
+- Fixed the legacy WebView userscript fallback: scripts without any
+  external @require entries now execute, requirement downloads share
+  the bounded OkHttp path with connection/read timeouts and a size
+  cap, and injection no longer races arbitrary page navigation.
 
 1.2.16 — Ad-block list refresh + dependency updates
 

@@ -60,6 +60,14 @@ class UserScriptBootstrapTest {
     }
 
     @Test
+    fun `requirement-free script body is still produced`() {
+        assertEquals(
+            "\nconsole.log(1);",
+            bootstrap.bodyWithRequirements(entry("s"))
+        )
+    }
+
+    @Test
     fun `webview transport posts through the arktosGM bridge`() {
         val js = bootstrap.build(
             listOf(entry("s")), UserScriptBootstrap.Transport.WEB_VIEW
