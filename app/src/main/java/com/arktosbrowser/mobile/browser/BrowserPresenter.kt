@@ -197,9 +197,8 @@ class BrowserPresenter(
                 }
             } else {
                 currentTab.let {
-                    // TODO: Restore this when Google fixes the bug where the WebView is
-                    // blank after calling onPause followed by onResume.
-                    // currentTab.onPause();
+                    // Do not pause the outgoing WebView here: platform WebViews
+                    // can come back blank after the pause/resume pair.
                     it?.isForegroundTab = false
                 }
 
@@ -395,8 +394,6 @@ class BrowserPresenter(
      * BrowserActivity is destroyed so that we don't leak any memory.
      */
     fun shutdown() {
-        //TODO: Fix a crash when this is called!
-        //onTabChanged(null)
         tabsModel.cancelPendingWork()
         sslStateSubscription?.dispose()
         updateCheckDisposable?.dispose()

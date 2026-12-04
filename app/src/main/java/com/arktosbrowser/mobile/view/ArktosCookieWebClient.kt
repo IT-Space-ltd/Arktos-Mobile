@@ -49,6 +49,8 @@ import com.arktosbrowser.mobile.network.HttpsOnlyGate
 import com.arktosbrowser.mobile.network.ReferrerPolicy
 import com.arktosbrowser.mobile.preference.UserPreferences
 import com.arktosbrowser.mobile.rust.ArktosCore
+import com.arktosbrowser.mobile.rust.BlockPageContent
+import com.arktosbrowser.mobile.rust.HttpsWarningPageContent
 import com.arktosbrowser.mobile.search.SafeSearch
 import com.arktosbrowser.mobile.ssl.SslState
 import com.arktosbrowser.mobile.ssl.SslWarningGate
@@ -236,15 +238,18 @@ class ArktosCookieWebClient(
         httpsInterstitialUrl = cleartextUrl
         return ArktosCore.buildHttpsWarningPage(
             blockPageColor(),
-            activity.getString(R.string.https_only_title),
-            "NET::ERR_CLEARTEXT_NOT_PERMITTED",
-            cleartextUrl,
-            activity.getString(R.string.https_only_hint),
-            activity.getString(R.string.https_only_upgrade),
-            HttpsOnlyGate.upgradedUrl(cleartextUrl),
-            activity.getString(R.string.proceed),
-            HttpsOnlyGate.proceedUrl(cleartextUrl),
-            activity.getString(R.string.go_back))
+            HttpsWarningPageContent(
+                title = activity.getString(R.string.https_only_title),
+                error = "NET::ERR_CLEARTEXT_NOT_PERMITTED",
+                blockedUrl = cleartextUrl,
+                hint = activity.getString(R.string.https_only_hint),
+                httpsLabel = activity.getString(R.string.https_only_upgrade),
+                httpsUrl = HttpsOnlyGate.upgradedUrl(cleartextUrl),
+                proceedLabel = activity.getString(R.string.proceed),
+                proceedUrl = HttpsOnlyGate.proceedUrl(cleartextUrl),
+                goBackLabel = activity.getString(R.string.go_back)
+            )
+        )
     }
 
     /**
@@ -301,7 +306,20 @@ class ArktosCookieWebClient(
     private fun adBlockResponse(request: WebResourceRequest, requestUrl: String): WebResourceResponse? {
         if (request.isForMainFrame && request.url.host.toString() != lastBlockedDomain) {
             lastBlockedDomain = request.url.host.toString()
-            return blockedPageResponse(ArktosCore.buildBlockPage(blockPageColor(), activity.resources.getString(R.string.page_blocked), activity.resources.getString(R.string.page_blocked_adblocker), requestUrl, activity.resources.getString(R.string.page_blocked_hint), activity.resources.getString(R.string.proceed), activity.resources.getString(R.string.go_back), true))
+            return blockedPageResponse(
+                ArktosCore.buildBlockPage(
+                    blockPageColor(),
+                    BlockPageContent(
+                        title = activity.resources.getString(R.string.page_blocked),
+                        error = activity.resources.getString(R.string.page_blocked_adblocker),
+                        blockedUrl = requestUrl,
+                        hint = activity.resources.getString(R.string.page_blocked_hint),
+                        proceedLabel = activity.resources.getString(R.string.proceed),
+                        goBackLabel = activity.resources.getString(R.string.go_back),
+                        showProceed = true
+                    )
+                )
+            )
         } else if (request.isForMainFrame) {
             return null
         }
@@ -604,7 +622,7 @@ class ArktosCookieWebClient(
         raw?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
 
     override fun onLoadResource(view: WebView?, url: String?) {
-        //TODO: explore whether this fixes patchy js load on cached reload
+        // Desktop-mode pages need the widened viewport reapplied for cached reloads.
         if(arktosCookieView.toggleDesktop){
             view?.evaluateJavascript(setWidenView.provideJs(activity), null)
         }

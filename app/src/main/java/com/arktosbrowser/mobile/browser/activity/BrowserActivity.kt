@@ -102,6 +102,7 @@ import com.arktosbrowser.mobile.search.SearchEngineProvider
 import com.arktosbrowser.mobile.search.SuggestionsAdapter
 import com.arktosbrowser.mobile.ssl.SitePanelDialog
 import com.arktosbrowser.mobile.ssl.SitePanelDialog.showSitePanel
+import com.arktosbrowser.mobile.ssl.SslSiteStatus
 import com.arktosbrowser.mobile.ssl.SslState
 import com.arktosbrowser.mobile.ssl.createSslDrawableForState
 import com.arktosbrowser.mobile.ssl.showSslDialog
@@ -323,13 +324,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             )
         }
 
-        // TODO: add back bottom bar support
-        /*if (userPreferences.bottomBar) {
-            setContentView(R.layout.activity_main_btm)
-        } else {
-            setContentView(R.layout.activity_main)
-        }*/
-
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -473,7 +467,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         migratePreferencesAndRecoveryState()
 
-        //TODO make sure dark theme flag gets set correctly
         isDarkTheme = userPreferences.resolvedTheme(this).isDark || isIncognito()
         shouldShowTabsInDrawer = userPreferences.showTabsInDrawer
         swapBookmarksAndTabs = userPreferences.bookmarksAndTabsSwapped
@@ -680,13 +673,15 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         showSslDialog(
             tab?.sslCertificate,
             tab?.currentSslState() ?: SslState.None,
-            Uri.parse(url).host.orEmpty(),
-            detail?.tranco?.toLong() ?: 0,
-            detail?.majestic?.toLong() ?: 0,
-            isDarkTheme,
-            cookieCount,
-            userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
-            siteSettings.javaScriptEnabled(url)
+            SslSiteStatus(
+                host = Uri.parse(url).host.orEmpty(),
+                trancoRank = detail?.tranco?.toLong() ?: 0,
+                majesticRank = detail?.majestic?.toLong() ?: 0,
+                darkTheme = isDarkTheme,
+                cookieCount = cookieCount,
+                blockingEnabled = userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
+                javaScriptEnabled = siteSettings.javaScriptEnabled(url)
+            )
         )
     }
 
@@ -1004,19 +999,22 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             // materializing (and whenever the tab list is empty) —
             // touching the bar in that window must not NPE.
             val currentView = tabsManager.currentTab
-            if (currentView?.url?.contains("data:text/html;charset=utf-8") == true) {
-                // Generated/internal pages do not have a user-visible URL to restore into the bar.
-            } else if (!hasFocus) {
-                currentView?.let {
-                    setIsLoading(it.progress < 100)
-                    updateUrl(it.url, false)
+            when {
+                currentView?.url?.contains("data:text/html;charset=utf-8") == true -> {
+                    // Generated/internal pages do not have a user-visible URL to restore into the bar.
                 }
-            } else if (hasFocus) {
-
-                // Hack to make sure the text gets selected
-                (v as SearchView).selectAll()
-                toolbarBinding.searchSslStatus.visibility = GONE
-                toolbarBinding.searchRefresh.setImageResource(R.drawable.ic_action_delete)
+                !hasFocus -> {
+                    currentView?.let {
+                        setIsLoading(it.progress < 100)
+                        updateUrl(it.url, false)
+                    }
+                }
+                else -> {
+                    // Hack to make sure the text gets selected
+                    (v as SearchView).selectAll()
+                    toolbarBinding.searchSslStatus.visibility = GONE
+                    toolbarBinding.searchRefresh.setImageResource(R.drawable.ic_action_delete)
+                }
             }
 
             if (!hasFocus) {
@@ -1093,9 +1091,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         updateToolbarTheme(currentView)
 
-        // TODO layout transition causing memory leak
-        //        content_frame.setLayoutTransition(new LayoutTransition());
-
         setFullscreen(userPreferences.hideStatusBarEnabled, false)
 
         val currentSearchEngine = searchEngineProvider.provideSearchEngine()
@@ -1108,14 +1103,15 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
     private fun updateToolbarTheme(currentView: Page?) {
         webPageBitmap?.let { webBitmap ->
-            if (!isIncognito() && !isColorMode() && !isDarkTheme) {
-                changeToolbarBackground(webBitmap, null)
-            } else if (!isIncognito() && currentView != null && !isDarkTheme) {
-                changeToolbarBackground(currentView.favicon ?: webBitmap, null)
-            } else if (!isIncognito() && !isDarkTheme) {
-                changeToolbarBackground(webBitmap, null)
-            } else if (userPreferences.navbarColChoice == ChooseNavbarCol.COLOR && !isIncognito()) {
-                changeToolbarColor(null)
+            when {
+                !isIncognito() && !isColorMode() && !isDarkTheme ->
+                    changeToolbarBackground(webBitmap, null)
+                !isIncognito() && currentView != null && !isDarkTheme ->
+                    changeToolbarBackground(currentView.favicon ?: webBitmap, null)
+                !isIncognito() && !isDarkTheme ->
+                    changeToolbarBackground(webBitmap, null)
+                userPreferences.navbarColChoice == ChooseNavbarCol.COLOR && !isIncognito() ->
+                    changeToolbarColor(null)
             }
         }
     }
@@ -1580,14 +1576,16 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
                 showSslDialog(
                     tab.sslCertificate,
                     tab.currentSslState(),
-                    host,
-                    detail.tranco.toLong(),
-                    detail.majestic.toLong(),
-                    isDarkTheme,
-                    Engines.defaultProfile.getCookie(url)
-                        ?.split(';')?.count { it.contains('=') } ?: 0,
-                    userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
-                    siteSettings.javaScriptEnabled(url)
+                    SslSiteStatus(
+                        host = host,
+                        trancoRank = detail.tranco.toLong(),
+                        majesticRank = detail.majestic.toLong(),
+                        darkTheme = isDarkTheme,
+                        cookieCount = Engines.defaultProfile.getCookie(url)
+                            ?.split(';')?.count { it.contains('=') } ?: 0,
+                        blockingEnabled = userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
+                        javaScriptEnabled = siteSettings.javaScriptEnabled(url)
+                    )
                 )
             }
         )
@@ -1847,7 +1845,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
     private fun initializeToolbarHeight(configuration: Configuration) =
             binding.uiLayout.doOnLayout {
-                // TODO externalize the dimensions
                 val toolbarSize = if (configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
                     R.dimen.toolbar_height_portrait
                 } else {
@@ -2256,16 +2253,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
                 downloadPageInitializer,
                 true
         )
-    }
-
-    /**
-     * helper function that opens the bookmark drawer
-     */
-    private fun openBookmarks() {
-        if (binding.drawerLayout.isDrawerOpen(getTabDrawer())) {
-            binding.drawerLayout.closeDrawers()
-        }
-        binding.drawerLayout.openDrawer(getBookmarkDrawer())
     }
 
     /**

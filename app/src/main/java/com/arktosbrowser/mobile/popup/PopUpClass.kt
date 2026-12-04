@@ -447,7 +447,6 @@ class PopUpClass {
         activity.tabsManager.currentTab?.apply {
             toggleDesktopUA()
             reload()
-            // TODO add back drawer closing
         }
     }
 

@@ -98,7 +98,7 @@ class RankListTest {
             // RankListError.Corrupt
         }
         // The shell's sweep fixes it: drop the junk, reload succeeds.
-        File(dir, "majestic-million.csv").delete()
+        assertTrue(File(dir, "majestic-million.csv").delete())
         ArktosCore.reloadRankLists()
         assertEquals(33L, ArktosCore.siteRank("kept.example"))
     }
@@ -122,7 +122,7 @@ class RankListTest {
         assertTrue(ArktosCore.rankUpdateIfStale(true, now).isEmpty())
         assertEquals(2, ArktosCore.rankUpdateIfStale(true, now + 8L * 24 * 60 * 60 * 1000).size)
         // One missing copy marks the whole set stale.
-        File(dir, "majestic-million.csv").delete()
+        assertTrue(File(dir, "majestic-million.csv").delete())
         assertEquals(2, ArktosCore.rankUpdateIfStale(true, now).size)
     }
 
@@ -134,7 +134,7 @@ class RankListTest {
         File(dir, "tranco-list.dat").writeText("1,a.example\n")
         assertTrue(ArktosCore.rankListLastUpdate(RankListSourceKind.TRANCO) > 0)
         assertEquals(0L, ArktosCore.rankListLastUpdate(RankListSourceKind.MAJESTIC))
-        File(dir, "tranco-list.dat").delete()
+        assertTrue(File(dir, "tranco-list.dat").delete())
         assertEquals(0L, ArktosCore.rankListLastUpdate(RankListSourceKind.TRANCO))
     }
 
@@ -284,8 +284,12 @@ class RankListTest {
             on { userAgentChoice } doReturn 3
         }
         val logger = object : Logger {
-            override fun log(tag: String, message: String) {}
-            override fun log(tag: String, message: String, throwable: Throwable) {}
+            override fun log(tag: String, message: String) {
+                // Tests do not need log output.
+            }
+            override fun log(tag: String, message: String, throwable: Throwable) {
+                // Tests do not need log output.
+            }
         }
         return RankListLoader(
             preferences,

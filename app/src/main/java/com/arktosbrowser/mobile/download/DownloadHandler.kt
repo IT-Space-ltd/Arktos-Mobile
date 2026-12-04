@@ -32,6 +32,15 @@ import io.reactivex.rxjava3.core.Scheduler
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class DownloadRequestMetadata(
+    val url: String,
+    val userAgent: String,
+    val contentDisposition: String?,
+    val mimeType: String,
+    val contentSize: String,
+    val referer: String? = null
+)
+
 @Singleton
 class DownloadHandler @Inject constructor(
     private val downloadsRepository: DownloadsRepository,
@@ -44,21 +53,25 @@ class DownloadHandler @Inject constructor(
 ) {
 
     fun onDownloadStart(
-        context: Activity, manager: UserPreferences, url: String, userAgent: String,
-        contentDisposition: String?, mimeType: String, contentSize: String,
-        referer: String? = null
+        context: Activity,
+        manager: UserPreferences,
+        request: DownloadRequestMetadata
     ) {
-        logger.log(TAG, "DOWNLOAD: Trying to download from URL: $url")
-        logger.log(TAG, "DOWNLOAD: Content disposition: $contentDisposition")
-        logger.log(TAG, "DOWNLOAD: MimeType: $mimeType")
-        logger.log(TAG, "DOWNLOAD: User agent: $userAgent")
+        logDownloadRequest(request)
 
-        if (contentDisposition?.regionMatches(0, "attachment", 0, 10, ignoreCase = true) != true
-            && opensInThisApp(context, url, mimeType)) {
+        if (request.contentDisposition?.regionMatches(0, "attachment", 0, 10, ignoreCase = true) != true
+            && opensInThisApp(context, request.url, request.mimeType)) {
             return
         }
 
-        onDownloadStartNoStream(context, manager, url, userAgent, contentDisposition, mimeType, contentSize, referer)
+        onDownloadStartNoStream(context, manager, request)
+    }
+
+    private fun logDownloadRequest(request: DownloadRequestMetadata) {
+        logger.log(TAG, "DOWNLOAD: Trying to download from URL: ${request.url}")
+        logger.log(TAG, "DOWNLOAD: Content disposition: ${request.contentDisposition}")
+        logger.log(TAG, "DOWNLOAD: MimeType: ${request.mimeType}")
+        logger.log(TAG, "DOWNLOAD: User agent: ${request.userAgent}")
     }
 
     /**
@@ -86,39 +99,30 @@ class DownloadHandler @Inject constructor(
         }
     }
 
-    fun onDownloadStartNoStream(
-        context: Activity, manager: UserPreferences, url: String, userAgent: String,
-        contentDisposition: String?, mimeType: String, contentSize: String,
-        referer: String? = null
+    private fun onDownloadStartNoStream(
+        context: Activity,
+        manager: UserPreferences,
+        request: DownloadRequestMetadata
     ) {
-        logger.log(TAG, "DOWNLOAD: Trying to download from URL: $url")
-        logger.log(TAG, "DOWNLOAD: Content disposition: $contentDisposition")
-        logger.log(TAG, "DOWNLOAD: MimeType: $mimeType")
-        logger.log(TAG, "DOWNLOAD: User agent: $userAgent")
-
-        if (manager.useThirdPartyDownloaderApps && handOffToExternalDownloader(context, url, mimeType)) {
+        if (manager.useThirdPartyDownloaderApps && handOffToExternalDownloader(context, request.url, request.mimeType)) {
             // Handed off to an external downloader app via ACTION_VIEW.
             return
-        } else {
-            val cookies = runCatching { Engines.defaultProfile.getCookie(url) }.getOrNull()
-
-            // Probe the real response headers first: the WebView-supplied mime
-            // type is often application/octet-stream and the URL may still be
-            // an interstitial that redirects to the actual file.
-            val proxy = ProxyUtils.connectionProxy(manager)
-            val enqueue = { probe: DownloadHttpProbe.Result? ->
-                enqueueRequest(
-                    context, url, userAgent, cookies, referer,
-                    contentDisposition, mimeType, contentSize, probe
-                )
-            }
-            Maybe.fromCallable {
-                    DownloadHttpProbe.probe(url, cookies, userAgent, referer, proxy)
-                }
-                .subscribeOn(networkScheduler)
-                .observeOn(mainScheduler)
-                .subscribe(enqueue, { enqueue(null) }, { enqueue(null) })
         }
+        val cookies = runCatching { Engines.defaultProfile.getCookie(request.url) }.getOrNull()
+
+        // Probe the real response headers first: the WebView-supplied mime
+        // type is often application/octet-stream and the URL may still be
+        // an interstitial that redirects to the actual file.
+        val proxy = ProxyUtils.connectionProxy(manager)
+        val enqueue = { probe: DownloadHttpProbe.Result? ->
+            enqueueRequest(context, request, cookies, probe)
+        }
+        Maybe.fromCallable {
+                DownloadHttpProbe.probe(request.url, cookies, request.userAgent, request.referer, proxy)
+            }
+            .subscribeOn(networkScheduler)
+            .observeOn(mainScheduler)
+            .subscribe(enqueue, { enqueue(null) }, { enqueue(null) })
     }
 
     /**
@@ -142,18 +146,13 @@ class DownloadHandler @Inject constructor(
 
     private fun enqueueRequest(
         context: Activity,
-        originalUrl: String,
-        userAgent: String,
+        request: DownloadRequestMetadata,
         cookies: String?,
-        referer: String?,
-        contentDisposition: String?,
-        mimeType: String,
-        contentSize: String,
         probe: DownloadHttpProbe.Result?
     ) {
-        val url = probe?.finalUrl ?: originalUrl
-        val effectiveDisposition = probe?.contentDisposition ?: contentDisposition
-        val effectiveMime = probe?.contentType ?: mimeType
+        val url = probe?.finalUrl ?: request.url
+        val effectiveDisposition = probe?.contentDisposition ?: request.contentDisposition
+        val effectiveMime = probe?.contentType ?: request.mimeType
         val fileName = DownloadNaming.resolveFileName(url, effectiveDisposition, effectiveMime)
 
         if (probe != null && probe.contentType == "text/html" &&
@@ -176,18 +175,12 @@ class DownloadHandler @Inject constructor(
         val risk = DownloadRisk.assess(fileName, effectiveMime)
         if (risk.isRisky) {
             warnRiskyDownload(context, fileName, risk) {
-                performEnqueue(
-                    url, fileName, effectiveMime, contentSize,
-                    userAgent, cookies, referer, probe
-                )
+                performEnqueue(request, url, fileName, effectiveMime, cookies, probe)
             }
             return
         }
 
-        performEnqueue(
-            url, fileName, effectiveMime, contentSize,
-            userAgent, cookies, referer, probe
-        )
+        performEnqueue(request, url, fileName, effectiveMime, cookies, probe)
     }
 
     private fun warnRiskyDownload(
@@ -228,13 +221,11 @@ class DownloadHandler @Inject constructor(
     }
 
     private fun performEnqueue(
+        metadata: DownloadRequestMetadata,
         url: String,
         fileName: String,
         effectiveMime: String,
-        contentSize: String,
-        userAgent: String,
         cookies: String?,
-        referer: String?,
         probe: DownloadHttpProbe.Result?
     ) {
         // The system download notification's Open action resolves by
@@ -251,7 +242,7 @@ class DownloadHandler @Inject constructor(
             .setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE)
             .setAllowedOverRoaming(false)
             .setTitle(fileName)
-            .setDescription(contentSize)
+            .setDescription(metadata.contentSize)
             .setMimeType(requestMime)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
@@ -262,11 +253,11 @@ class DownloadHandler @Inject constructor(
         if (!cookies.isNullOrEmpty()) {
             request.addRequestHeader(COOKIE_REQUEST_HEADER, cookies)
         }
-        if (userAgent.isNotBlank()) {
-            request.addRequestHeader(USER_AGENT_REQUEST_HEADER, userAgent)
+        if (metadata.userAgent.isNotBlank()) {
+            request.addRequestHeader(USER_AGENT_REQUEST_HEADER, metadata.userAgent)
         }
-        if (!referer.isNullOrBlank()) {
-            request.addRequestHeader(REFERER_REQUEST_HEADER, referer)
+        if (!metadata.referer.isNullOrBlank()) {
+            request.addRequestHeader(REFERER_REQUEST_HEADER, metadata.referer)
         }
 
         val downloadId = try {
@@ -286,13 +277,13 @@ class DownloadHandler @Inject constructor(
                     url = url,
                     fileName = fileName,
                     mimeType = effectiveMime,
-                    userAgent = userAgent,
+                    userAgent = metadata.userAgent,
                     expectedBytes = probe?.contentLength ?: -1L
                 )
             )
         }.onFailure { logger.log(TAG, "DOWNLOAD: meta save failed for $url", it) }
         downloadsRepository
-            .addDownloadIfNotExists(DownloadEntry(url, fileName, contentSize))
+            .addDownloadIfNotExists(DownloadEntry(url, fileName, metadata.contentSize))
             .subscribeOn(databaseScheduler)
             .subscribe({}, { logger.log(TAG, "DOWNLOAD: list add failed for $url", it) })
     }

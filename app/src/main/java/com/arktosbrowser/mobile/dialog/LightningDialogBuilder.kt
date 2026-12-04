@@ -84,7 +84,7 @@ class LightningDialogBuilder @Inject constructor(
         url: String
     ) {
         if (url.isBookmarkUrl()) {
-            // TODO hacky, make a better bookmark mechanism in the future
+            // Bookmark file URLs encode the bookmark id in the last path segment.
             val uri = url.toUri()
             val filename = requireNotNull(uri.lastPathSegment) { "Last segment should always exist for bookmark file" }
             val folderTitle = filename.substring(0, filename.length - BookmarkPageFactory.FILENAME.length - 1)
@@ -94,7 +94,7 @@ class LightningDialogBuilder @Inject constructor(
                 .subscribeOn(databaseScheduler)
                 .observeOn(mainScheduler)
                 .subscribe { historyItem ->
-                    // TODO: 6/14/17 figure out solution to case where slashes get appended to root urls causing the item to not exist
+                    // Root URLs may acquire a trailing slash, so the stored history item can differ from the long-pressed URL.
                     showLongPressedDialogForBookmarkUrl(activity, uiController, historyItem)
                 }
         }
@@ -144,7 +144,7 @@ class LightningDialogBuilder @Inject constructor(
      * @param activity used to show the dialog
      * @param url      the long pressed url
      */
-    // TODO allow individual downloads to be deleted.
+    // The downloads page currently exposes clear-all rather than per-item deletion.
     fun showLongPressedDialogForDownloadUrl(
         activity: Activity,
         uiController: UIController,
@@ -343,10 +343,10 @@ class LightningDialogBuilder @Inject constructor(
             )
 
             if(mimeType != null){
-                downloadHandler.onDownloadStart(activity, userPreferences, imageUrl, userAgent, "attachment", mimeType, "", url)
+                downloadHandler.onDownloadStart(activity, userPreferences, com.arktosbrowser.mobile.download.DownloadRequestMetadata(imageUrl, userAgent, "attachment", mimeType, "", url))
             }
             else{
-                downloadHandler.onDownloadStart(activity, userPreferences, imageUrl, userAgent, "attachment", "image/png", "", url)
+                downloadHandler.onDownloadStart(activity, userPreferences, com.arktosbrowser.mobile.download.DownloadRequestMetadata(imageUrl, userAgent, "attachment", "image/png", "", url))
             }
 
         })

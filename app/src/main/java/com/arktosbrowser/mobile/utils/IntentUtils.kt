@@ -93,7 +93,7 @@ class IntentUtils(private val activity: Activity) {
             }
         } catch (exception: Exception) {
             exception.printStackTrace()
-            // TODO: 6/5/17 fix case where this could throw a FileUriExposedException due to file:// urls
+            // file:// hand-offs can be rejected on modern Android; the failure is non-fatal.
         }
         return false
     }

@@ -679,29 +679,31 @@ class GeckoPage(
         contentCrashed = false
         loadAborted = false
         val state = latestSessionState
-        if (!session.isOpen) {
-            session.open(engine.runtime)
-            // A session reopened while still bound to the shared
-            // view keeps no compositor — the surface stays dead
-            // (black). Re-bind so the fresh process composites.
-            view?.takeIf { it.session === session }?.let { v ->
-                v.releaseSession()
-                v.setSession(session)
+        when {
+            !session.isOpen -> {
+                session.open(engine.runtime)
+                // A session reopened while still bound to the shared
+                // view keeps no compositor — the surface stays dead
+                // (black). Re-bind so the fresh process composites.
+                view?.takeIf { it.session === session }?.let { v ->
+                    v.releaseSession()
+                    v.setSession(session)
+                }
+                if (state != null) session.restoreState(state) else session.loadUri(currentUrl)
             }
-            if (state != null) session.restoreState(state) else session.loadUri(currentUrl)
-        } else if (wasCrashed && state != null) {
-            // Crash/kill recovery — re-apply the state to keep scroll.
-            session.restoreState(state)
-        } else if (currentUrl.isNotBlank()) {
-            // Aborted load or a restore that produced nothing — the
-            // tracked URL is dependable where re-restoring a possibly
-            // empty SessionState is not; reload() on a session with no
-            // committed entry is a no-op.
-            session.loadUri(currentUrl)
-        } else if (state != null) {
-            session.restoreState(state)
-        } else {
-            reload()
+            wasCrashed && state != null -> {
+                // Crash/kill recovery — re-apply the state to keep scroll.
+                session.restoreState(state)
+            }
+            currentUrl.isNotBlank() -> {
+                // Aborted load or a restore that produced nothing — the
+                // tracked URL is dependable where re-restoring a possibly
+                // empty SessionState is not; reload() on a session with no
+                // committed entry is a no-op.
+                session.loadUri(currentUrl)
+            }
+            state != null -> session.restoreState(state)
+            else -> reload()
         }
     }
 

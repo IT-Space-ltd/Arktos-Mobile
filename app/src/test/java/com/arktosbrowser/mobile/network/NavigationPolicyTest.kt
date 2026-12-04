@@ -18,20 +18,6 @@ import org.junit.Test
  */
 class NavigationPolicyTest {
 
-    private fun config(
-        safeSearchForced: Boolean = false,
-        forceHttps: Boolean = false,
-        preferHttps: Boolean = false,
-        referrerMode: ReferrerPolicy.Mode = ReferrerPolicy.Mode.DEFAULT,
-        blockIntent: Boolean = true,
-        incognito: Boolean = false,
-        connected: Boolean = true,
-        adsAllowedOnPage: Boolean = false
-    ) = NavigationPolicyConfig(
-        safeSearchForced, forceHttps, preferHttps, referrerMode,
-        blockIntent, incognito, connected, adsAllowedOnPage
-    )
-
     private fun nav(
         url: String,
         triggerUrl: String? = "https://source.example/",
@@ -53,7 +39,7 @@ class NavigationPolicyTest {
         val marker = HttpsOnlyGate.proceedUrl("http://a.example/")
         val decision = policy.decideMainFrame(
             nav(marker, triggerUrl = null),
-            config(forceHttps = true), noLaunch
+            NavigationPolicyConfig(forceHttps = true), noLaunch
         )
         assertEquals(NavigationDecision.Deny, decision)
     }
@@ -63,7 +49,7 @@ class NavigationPolicyTest {
         val policy = NavigationPolicy()
         // Arm the interstitial for the cleartext URL.
         val warned = policy.decideMainFrame(
-            nav("http://a.example/"), config(forceHttps = true), noLaunch
+            nav("http://a.example/"), NavigationPolicyConfig(forceHttps = true), noLaunch
         )
         assertEquals(
             NavigationDecision.Interstitial(
@@ -75,14 +61,14 @@ class NavigationPolicyTest {
         val marker = HttpsOnlyGate.proceedUrl("http://a.example/")
         val decision = policy.decideMainFrame(
             nav(marker, triggerUrl = null),
-            config(forceHttps = true), noLaunch
+            NavigationPolicyConfig(forceHttps = true), noLaunch
         )
         assertEquals(NavigationDecision.Redirect("http://a.example/"), decision)
         // Consent granted: the cleartext page itself now proceeds.
         assertEquals(
             NavigationDecision.Proceed,
             policy.decideMainFrame(
-                nav("http://a.example/"), config(forceHttps = true), noLaunch
+                nav("http://a.example/"), NavigationPolicyConfig(forceHttps = true), noLaunch
             )
         )
     }
@@ -95,11 +81,11 @@ class NavigationPolicyTest {
                 NavigationDecision.GeneratedPage.HttpsOnly, "http://b.example/"
             ),
             policy.decideMainFrame(
-                nav("http://b.example/"), config(forceHttps = true), noLaunch
+                nav("http://b.example/"), NavigationPolicyConfig(forceHttps = true), noLaunch
             )
         )
         val https = policy.decideMainFrame(
-            nav("https://b.example/"), config(forceHttps = true), noLaunch
+            nav("https://b.example/"), NavigationPolicyConfig(forceHttps = true), noLaunch
         )
         assertEquals(NavigationDecision.Proceed, https)
     }
@@ -111,7 +97,7 @@ class NavigationPolicyTest {
         val policy = NavigationPolicy()
         val decision = policy.decideMainFrame(
             nav("https://www.google.com/search?q=test"),
-            config(safeSearchForced = true), noLaunch
+            NavigationPolicyConfig(safeSearchForced = true), noLaunch
         )
         assertTrue(decision is NavigationDecision.Redirect)
         assertEquals(
@@ -123,7 +109,7 @@ class NavigationPolicyTest {
             NavigationDecision.Proceed,
             policy.decideMainFrame(
                 nav((decision).url, triggerUrl = null),
-                config(safeSearchForced = true), noLaunch
+                NavigationPolicyConfig(safeSearchForced = true), noLaunch
             )
         )
     }
@@ -134,7 +120,7 @@ class NavigationPolicyTest {
     fun `prefer https upgrades once per host then falls through`() {
         val policy = NavigationPolicy()
         val first = policy.decideMainFrame(
-            nav("http://c.example/"), config(preferHttps = true), noLaunch
+            nav("http://c.example/"), NavigationPolicyConfig(preferHttps = true), noLaunch
         )
         assertEquals(
             NavigationDecision.Redirect("https://c.example/"), first
@@ -144,13 +130,13 @@ class NavigationPolicyTest {
         assertEquals(
             NavigationDecision.Proceed,
             policy.decideMainFrame(
-                nav("http://c.example/"), config(preferHttps = true), noLaunch
+                nav("http://c.example/"), NavigationPolicyConfig(preferHttps = true), noLaunch
             )
         )
         // A different host still upgrades.
         assertTrue(
             policy.decideMainFrame(
-                nav("http://d.example/"), config(preferHttps = true), noLaunch
+                nav("http://d.example/"), NavigationPolicyConfig(preferHttps = true), noLaunch
             ) is NavigationDecision.Redirect
         )
     }
@@ -163,7 +149,7 @@ class NavigationPolicyTest {
         assertEquals(
             NavigationDecision.Deny,
             policy.decideMainFrame(
-                nav("mailto:a@b.c"), config(), noLaunch
+                nav("mailto:a@b.c"), NavigationPolicyConfig(), noLaunch
             )
         )
     }
@@ -173,7 +159,7 @@ class NavigationPolicyTest {
         val policy = NavigationPolicy()
         var launched = false
         val decision = policy.decideMainFrame(
-            nav("https://e.example/"), config(blockIntent = true)
+            nav("https://e.example/"), NavigationPolicyConfig(blockIntent = true)
         ) {
             launched = true
             false
@@ -187,7 +173,7 @@ class NavigationPolicyTest {
         val policy = NavigationPolicy()
         var launched = false
         val decision = policy.decideMainFrame(
-            nav("intent://g.example/#Intent;end"), config(incognito = true)
+            nav("intent://g.example/#Intent;end"), NavigationPolicyConfig(incognito = true)
         ) {
             launched = true
             true
@@ -211,7 +197,7 @@ class NavigationPolicyTest {
             assertEquals(1, ArktosCore.loadSubscriptionHosts(listId, "0.0.0.0 $domain\n"))
             val policy = NavigationPolicy()
             val decision = policy.decideMainFrame(
-                nav("https://$domain/x"), config(), noLaunch
+                nav("https://$domain/x"), NavigationPolicyConfig(), noLaunch
             )
             assertEquals(
                 NavigationDecision.Interstitial(
@@ -224,7 +210,7 @@ class NavigationPolicyTest {
             assertEquals(
                 NavigationDecision.Proceed,
                 policy.decideMainFrame(
-                    nav("https://$domain/x"), config(), noLaunch
+                    nav("https://$domain/x"), NavigationPolicyConfig(), noLaunch
                 )
             )
         } finally {
@@ -261,7 +247,7 @@ class NavigationPolicyTest {
     fun `offline devices get the offline page for network loads`() {
         val policy = NavigationPolicy()
         val decision = policy.decideMainFrame(
-            nav("https://f.example/"), config(connected = false), noLaunch
+            nav("https://f.example/"), NavigationPolicyConfig(connected = false), noLaunch
         )
         assertEquals(
             NavigationDecision.Interstitial(
@@ -274,7 +260,7 @@ class NavigationPolicyTest {
             NavigationDecision.Proceed,
             policy.decideMainFrame(
                 nav("data:text/html,hi", triggerUrl = null),
-                config(connected = false), noLaunch
+                NavigationPolicyConfig(connected = false), noLaunch
             )
         )
     }
@@ -285,7 +271,7 @@ class NavigationPolicyTest {
     fun `strip mode reissues the load with no referrer`() {
         val policy = NavigationPolicy()
         val decision = policy.decideMainFrame(
-            nav("https://g.example/"), config(referrerMode = ReferrerPolicy.Mode.STRIP), noLaunch
+            nav("https://g.example/"), NavigationPolicyConfig(referrerMode = ReferrerPolicy.Mode.STRIP), noLaunch
         )
         assertEquals(
             NavigationDecision.Redirect("https://g.example/", null), decision
@@ -297,7 +283,7 @@ class NavigationPolicyTest {
         val policy = NavigationPolicy()
         val same = policy.decideMainFrame(
             nav("https://source.example/path"),
-            config(referrerMode = ReferrerPolicy.Mode.SAME_ORIGIN), noLaunch
+            NavigationPolicyConfig(referrerMode = ReferrerPolicy.Mode.SAME_ORIGIN), noLaunch
         )
         assertEquals(
             NavigationDecision.Redirect(
@@ -307,7 +293,7 @@ class NavigationPolicyTest {
         )
         val cross = policy.decideMainFrame(
             nav("https://other.example/"),
-            config(referrerMode = ReferrerPolicy.Mode.SAME_ORIGIN), noLaunch
+            NavigationPolicyConfig(referrerMode = ReferrerPolicy.Mode.SAME_ORIGIN), noLaunch
         )
         assertEquals(
             NavigationDecision.Redirect("https://other.example/", null), cross
@@ -317,7 +303,7 @@ class NavigationPolicyTest {
     @Test
     fun `referrer takeover skips fragment navigations and non-http targets`() {
         val policy = NavigationPolicy()
-        val cfg = config(referrerMode = ReferrerPolicy.Mode.STRIP)
+        val cfg = NavigationPolicyConfig(referrerMode = ReferrerPolicy.Mode.STRIP)
         // Same-document fragment nav — the engine scrolls; no takeover.
         val frag = policy.decideMainFrame(
             FrameNavigation(
@@ -344,14 +330,14 @@ class NavigationPolicyTest {
         assertEquals(
             NavigationDecision.Deny,
             policy.decideMainFrame(
-                nav("gibberish://x/y", triggerUrl = null), config(), noLaunch
+                nav("gibberish://x/y", triggerUrl = null), NavigationPolicyConfig(), noLaunch
             )
         )
         // … while real engines' schemes proceed.
         assertEquals(
             NavigationDecision.Proceed,
             policy.decideMainFrame(
-                nav("data:text/html,hi", triggerUrl = null), config(), noLaunch
+                nav("data:text/html,hi", triggerUrl = null), NavigationPolicyConfig(), noLaunch
             )
         )
     }

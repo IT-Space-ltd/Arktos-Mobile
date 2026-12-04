@@ -204,8 +204,12 @@ class BlocklistLoaderTest {
             }
         )
         val logger = object : Logger {
-            override fun log(tag: String, message: String) {}
-            override fun log(tag: String, message: String, throwable: Throwable) {}
+            override fun log(tag: String, message: String) {
+                // Tests do not need log output.
+            }
+            override fun log(tag: String, message: String, throwable: Throwable) {
+                // Tests do not need log output.
+            }
         }
         return BlocklistLoader(
             preferences,

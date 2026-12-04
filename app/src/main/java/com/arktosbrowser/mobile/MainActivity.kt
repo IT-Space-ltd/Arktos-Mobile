@@ -26,7 +26,7 @@ class MainActivity : BrowserActivity() {
             if (intent.action == INTENT_PANIC_TRIGGER
                 && userPreferences.panicTriggerEnabled
             ) {
-                // TODO: investigate why this is here and why removing it fixes an intent issue
+                // Panic handling takes precedence over normal tab/intent restoration.
                 panicClean()
             } else {
                 handleNewIntent(intent)

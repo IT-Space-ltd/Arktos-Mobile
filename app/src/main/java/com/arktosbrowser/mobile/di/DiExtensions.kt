@@ -19,12 +19,3 @@ val Context.injector: AppComponent
  */
 val Fragment.injector: AppComponent
     get() = (requireContext().applicationContext as BrowserApp).applicationComponent
-
-/**
- * The [AppComponent] attached to the context, note that the fragment must be attached.
- */
-@Suppress("DeprecatedCallableAddReplaceWith")
-@Deprecated("Consumers should switch to support.v4.app.Fragment")
-val android.app.Fragment.injector: AppComponent
-    get() = (checkNotNull(activity) { "Fragment not attached" }.applicationContext as BrowserApp)
-        .applicationComponent

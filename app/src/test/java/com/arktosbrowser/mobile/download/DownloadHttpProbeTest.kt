@@ -46,7 +46,7 @@ class DownloadHttpProbeTest {
             )
             if (exchange.requestMethod == "HEAD") {
                 // com.sun server strips an implied length on HEAD — set it explicitly
-                exchange.responseHeaders.set("Content-Length", body.size.toString())
+                exchange.responseHeaders["Content-Length"] = body.size.toString()
                 exchange.sendResponseHeaders(200, -1)
             } else {
                 exchange.sendResponseHeaders(200, body.size.toLong())
@@ -74,7 +74,7 @@ class DownloadHttpProbeTest {
         server.createContext("/real/app.apk") { exchange ->
             exchange.responseHeaders.add("Content-Type", "application/vnd.android.package-archive")
             if (exchange.requestMethod == "HEAD") {
-                exchange.responseHeaders.set("Content-Length", "100")
+                exchange.responseHeaders["Content-Length"] = "100"
                 exchange.sendResponseHeaders(200, -1)
             } else {
                 exchange.sendResponseHeaders(200, 100)

@@ -21,7 +21,7 @@ class SiteOverridesTest {
         assertEquals("example.com", SiteOverrides.siteHost("https://example.com/path?q=1"))
         assertEquals("sub.example.com", SiteOverrides.siteHost("http://Sub.Example.COM:8080/x"))
         assertEquals("example.com", SiteOverrides.siteHost("example.com/path"))
-        assertEquals("10.0.0.1", SiteOverrides.siteHost("http://10.0.0.1:8080/"))
+        assertEquals("10.0.0.1", SiteOverrides.siteHost("http://10.0.0.1:8080/")) // NOSONAR — test-only host parsing input
     }
 
     @Test

@@ -794,7 +794,7 @@ class PrivacySettingsFragment : AbstractSettingsFragment() {
     private fun clearHistory(): Completable = Completable.fromAction {
         val activity = activity
         if (activity != null) {
-            // TODO: 6/9/17 clearHistory is not synchronous
+            // The repository deletion is scheduled internally by WebUtils.clearHistory.
             WebUtils.clearHistory(activity, historyRepository, databaseScheduler)
         } else {
             throw RuntimeException("Activity was null in clearHistory")

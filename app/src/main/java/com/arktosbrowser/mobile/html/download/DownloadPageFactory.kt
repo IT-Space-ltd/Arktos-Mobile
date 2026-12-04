@@ -18,6 +18,8 @@ import java.io.File
 import java.io.FileWriter
 import javax.inject.Inject
 
+private const val ARIA_LABEL_ATTRIBUTE = "aria-label"
+
 /**
  * The factory for the downloads page.
  */
@@ -46,7 +48,7 @@ class DownloadPageFactory @Inject constructor(
                             appendChild(repeatableElement.clone {
                                 tag("a") {
                                     removeAttr("href")
-                                    removeAttr("aria-label")
+                                    removeAttr(ARIA_LABEL_ATTRIBUTE)
                                 }
                                 id("title") { text(application.getString(R.string.downloads_empty)) }
                                 id("url") { text("") }
@@ -55,7 +57,7 @@ class DownloadPageFactory @Inject constructor(
                             appendChild(repeatableElement.clone {
                                 tag("a") {
                                     attr("href", DownloadsPageActions.CLEAR_URL)
-                                    attr("aria-label", application.getString(R.string.downloads_clear_all))
+                                    attr(ARIA_LABEL_ATTRIBUTE, application.getString(R.string.downloads_clear_all))
                                 }
                                 id("title") { text(application.getString(R.string.downloads_clear_all)) }
                                 id("url") { text("") }
@@ -65,7 +67,7 @@ class DownloadPageFactory @Inject constructor(
                             appendChild(repeatableElement.clone {
                                 tag("a") {
                                     attr("href", createFileUrl(it.title))
-                                    attr("aria-label", createFileTitle(it))
+                                    attr(ARIA_LABEL_ATTRIBUTE, createFileTitle(it))
                                 }
                                 id("title") { text(createFileTitle(it)) }
                                 id("url") { text(it.url) }
@@ -75,7 +77,7 @@ class DownloadPageFactory @Inject constructor(
                             appendChild(repeatableElement.clone {
                                 tag("a") {
                                     attr("href", it.url)
-                                    attr("aria-label", application.getString(R.string.downloads_retry))
+                                    attr(ARIA_LABEL_ATTRIBUTE, application.getString(R.string.downloads_retry))
                                 }
                                 id("title") { text(application.getString(R.string.downloads_retry)) }
                                 id("url") { text(it.url) }

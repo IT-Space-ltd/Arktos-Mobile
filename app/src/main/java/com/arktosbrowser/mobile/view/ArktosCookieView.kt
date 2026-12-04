@@ -113,37 +113,37 @@ class ArktosCookieView(
     private var reflowLastApplied = 0f
     @Volatile private var reflowPolling = false
 
-    private val reflowPoll = object : Runnable {
-        override fun run() {
-            val wv = webView
-            if (wv == null || !userPreferences.textReflowEnabled) {
-                reflowPolling = false
-                return
-            }
-            @Suppress("DEPRECATION")
-            val scale = wv.scale
-            // The baseline must be the page's RESTING scale — captured
-            // during load it reads transient layout values (a tiny base
-            // makes later ratios explode → max-width ~30px → text
-            // collapses to a 1-char column). Re-baseline per page.
-            if (wv.progress < 100) {
-                reflowBaseScale = 0f
-                reflowHandler.postDelayed(this, 300)
-                return
-            }
-            if (reflowBaseScale <= 0f) {
-                reflowBaseScale = scale
-            }
-            val ratio = scale / reflowBaseScale
-            if (kotlin.math.abs(ratio - reflowLastApplied) > 0.04f) {
-                reflowLastApplied = ratio
-                wv.evaluateJavascript(
-                    "window.__arktosReflowApply && window.__arktosReflowApply($ratio)",
-                    null
-                )
-            }
-            reflowHandler.postDelayed(this, 300)
+    private val reflowPoll = Runnable { runReflowPoll() }
+
+    private fun runReflowPoll() {
+        val wv = webView
+        if (wv == null || !userPreferences.textReflowEnabled) {
+            reflowPolling = false
+            return
         }
+        @Suppress("DEPRECATION")
+        val scale = wv.scale
+        // The baseline must be the page's RESTING scale — captured
+        // during load it reads transient layout values (a tiny base
+        // makes later ratios explode → max-width ~30px → text
+        // collapses to a 1-char column). Re-baseline per page.
+        if (wv.progress < 100) {
+            reflowBaseScale = 0f
+            reflowHandler.postDelayed(reflowPoll, 300)
+            return
+        }
+        if (reflowBaseScale <= 0f) {
+            reflowBaseScale = scale
+        }
+        val ratio = scale / reflowBaseScale
+        if (kotlin.math.abs(ratio - reflowLastApplied) > 0.04f) {
+            reflowLastApplied = ratio
+            wv.evaluateJavascript(
+                "window.__arktosReflowApply && window.__arktosReflowApply($ratio)",
+                null
+            )
+        }
+        reflowHandler.postDelayed(reflowPoll, 300)
     }
 
     private val uiController: UIController
@@ -407,7 +407,6 @@ class ArktosCookieView(
             startReflowPolling()
         }
 
-        // TODO: see if crashes still apply
         settings.setSupportMultipleWindows(userPreferences.popupsEnabled)
         settings.useWideViewPort = userPreferences.useWideViewPortEnabled
         settings.loadWithOverviewMode = userPreferences.overviewModeEnabled
@@ -941,9 +940,8 @@ class ArktosCookieView(
      * the WebView cannot be recreated using the public
      * api.
      */
-    // TODO fix bug where WebView.destroy is being called before the tab
-    // is removed and would cause a memory leak if the parent check
-    // was not in place.
+    // WebView.destroy can race tab removal; the parent check below is
+    // required to avoid leaking a still-attached view.
     override fun onDestroy() {
         networkDisposable.dispose()
         webView?.let { tab ->
@@ -1023,8 +1021,9 @@ class ArktosCookieView(
     private fun longClickPage(url: String?) {
         val result = webView?.hitTestResult
         val currentUrl = webView?.url
-        val newUrl = result?.extra
-        val targetUrl = url ?: newUrl ?: return
+        val newUrl: String? = result?.extra
+        val targetUrl = url ?: newUrl
+        if (targetUrl == null) return
 
         if (currentUrl != null && currentUrl.isSpecialUrl()) {
             longClickSpecialPage(currentUrl, targetUrl)

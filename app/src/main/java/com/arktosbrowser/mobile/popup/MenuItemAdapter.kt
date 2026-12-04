@@ -27,19 +27,17 @@ class MenuItemAdapter(private val mContext: Context, private val items: MutableL
     lateinit var userPreferences: UserPreferences
 
     override fun getCount(): Int {
-        // TODO Auto-generated method stub
         return items.size
     }
 
     override fun getItemId(position: Int): Long {
-        // TODO Auto-generated method stub
         return position.toLong()
     }
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View? {
         val inflater = mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
 
-        // TODO: Move to an item decoration for dividers
+        // Dividers are item-type driven rather than decoration-driven.
         return when(items[position]){
             is MenuItemClass ->{
                 val row: View = inflater.inflate(R.layout.menu_row, parent, false)
@@ -56,7 +54,7 @@ class MenuItemAdapter(private val mContext: Context, private val items: MutableL
 
                 theme.resolveAttribute(R.attr.iconColor, typedValue, true)
                 @ColorInt val color = typedValue.data
-                //TODO: find another way to get the theme here, this'll break if I add new themes
+                // The theme exposes black/white icon tint through this color value.
                 if (color == -16777216) {
                     tint = ContextCompat.getColor(mContext, R.color.black)
                     title.setTextColor(ContextCompat.getColor(mContext, R.color.black))

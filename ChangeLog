@@ -41,6 +41,11 @@ When you add an entry here, mirror it in the HTML page.
   tab-animation, and WebView/Gecko binding methods were split into focused
   helpers without changing behavior, reducing the SonarLint cognitive
   complexity hotspots across both engine flavors.
+- Remaining SonarLint cleanup: grouped long download/SSL/error-page
+  parameter lists, replaced the ad-block subscription cache's MD5 file-key
+  hash with SHA-256, answered geolocation callbacks when runtime permission
+  is denied, simplified stale animation/session recovery branches, and
+  cleaned test-only empty blocks and unchecked file operations.
 - Gecko flavor updated to GeckoView 161.0.20261130185826 (was
   160.0.20261116130455), the latest published stable-channel build.
 - Dependency updates included from the open Dependabot PRs: Gradle wrapper

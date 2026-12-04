@@ -84,6 +84,28 @@ import com.arktosbrowser.mobile.uniffi.stripUrl as uniffiStripUrl
 import com.arktosbrowser.mobile.uniffi.suggestionQueryUrl as uniffiSuggestionQueryUrl
 import com.arktosbrowser.mobile.uniffi.verifyPassword as uniffiVerifyPassword
 
+data class HttpsWarningPageContent(
+    val title: String,
+    val error: String,
+    val blockedUrl: String,
+    val hint: String,
+    val httpsLabel: String,
+    val httpsUrl: String,
+    val proceedLabel: String,
+    val proceedUrl: String,
+    val goBackLabel: String
+)
+
+data class BlockPageContent(
+    val title: String,
+    val error: String,
+    val blockedUrl: String,
+    val hint: String,
+    val proceedLabel: String,
+    val goBackLabel: String,
+    val showProceed: Boolean
+)
+
 object ArktosCore {
 
     /** Semantic version of the linked Rust core. */
@@ -347,38 +369,28 @@ object ArktosCore {
     ): String = uniffiBuildErrorPage(color, title, error, hint, reload, showButton, reloadCode)
 
     /**
-     * SEC04 — the HTTPS-only warning interstitial HTML: [httpsUrl] is
-     * the upgrade button's target and [proceedUrl] the consent-marker
-     * URL behind "proceed anyway".
+     * SEC04 — the HTTPS-only warning interstitial HTML: the content's
+     * HTTPS URL is the upgrade button's target and its proceed URL is
+     * the consent marker behind "proceed anyway".
      */
     fun buildHttpsWarningPage(
         color: String,
-        title: String,
-        error: String,
-        blockedUrl: String,
-        hint: String,
-        httpsLabel: String,
-        httpsUrl: String,
-        proceedLabel: String,
-        proceedUrl: String,
-        goBackLabel: String
+        content: HttpsWarningPageContent
     ): String = uniffiBuildHttpsWarningPage(
-        color, title, error, blockedUrl, hint,
-        httpsLabel, httpsUrl, proceedLabel, proceedUrl, goBackLabel
+        color, content.title, content.error, content.blockedUrl, content.hint,
+        content.httpsLabel, content.httpsUrl, content.proceedLabel,
+        content.proceedUrl, content.goBackLabel
     )
 
     /** `Utils.buildBlockPage` (PORT02) — the block interstitial HTML. */
     fun buildBlockPage(
         color: String,
-        title: String,
-        error: String,
-        blockedUrl: String,
-        hint: String,
-        proceedLabel: String,
-        goBackLabel: String,
-        showProceed: Boolean
+        content: BlockPageContent
     ): String =
-        uniffiBuildBlockPage(color, title, error, blockedUrl, hint, proceedLabel, goBackLabel, showProceed)
+        uniffiBuildBlockPage(
+            color, content.title, content.error, content.blockedUrl, content.hint,
+            content.proceedLabel, content.goBackLabel, content.showProceed
+        )
 
     /** `Utils.isColorTooDark` — tab-strip luminance heuristic (PORT02). */
     fun isColorTooDark(color: Int): Boolean = uniffiIsColorTooDark(color)

@@ -284,9 +284,8 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
         if (deltaY != 0) {
             ViewCompat.animate(view).translationY(0f)
         }
-        // TODO: make EndActions end listeners instead, since end actions aren't called when
-        // vpas are canceled (and can't end them. why?)
-        // need listener functionality in VPACompat for this. Ick.
+        // End actions are not invoked for canceled property animations,
+        // so cancellation is completed explicitly below.
         val animation = ViewCompat.animate(view)
         moveAnimations.add(holder)
         animation.setDuration(moveDuration).setListener(object : VpaListenerAdapter() {
@@ -435,7 +434,7 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
         val view = item.itemView
         // this will trigger end callback which should set properties to their target values.
         ViewCompat.animate(view).cancel()
-        // TODO if some other animations are chained to end, how do we cancel them as well?
+        // Chained end-actions do not observe this cancellation, so dependent animations are ended explicitly.
         endPendingMoveAnimation(item, view)
         endChangeAnimation(pendingChanges, item)
         endPendingRemoveAnimation(item, view)

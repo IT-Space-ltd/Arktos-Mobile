@@ -86,15 +86,15 @@ data class FrameNavigation(
  * stays free of `UserPreferences` and tests stay small.
  */
 data class NavigationPolicyConfig(
-    val safeSearchForced: Boolean,
-    val forceHttps: Boolean,
-    val preferHttps: Boolean,
-    val referrerMode: ReferrerPolicy.Mode,
-    val blockIntent: Boolean,
-    val incognito: Boolean,
-    val connected: Boolean,
+    val safeSearchForced: Boolean = false,
+    val forceHttps: Boolean = false,
+    val preferHttps: Boolean = false,
+    val referrerMode: ReferrerPolicy.Mode = ReferrerPolicy.Mode.DEFAULT,
+    val blockIntent: Boolean = true,
+    val incognito: Boolean = false,
+    val connected: Boolean = true,
     /** `AllowListModel.isUrlAllowedAds(currentUrl)` — resolved by the caller. */
-    val adsAllowedOnPage: Boolean
+    val adsAllowedOnPage: Boolean = false
 )
 
 class NavigationPolicy {

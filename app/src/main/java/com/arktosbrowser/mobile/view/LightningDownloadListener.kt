@@ -108,11 +108,9 @@ class LightningDownloadListener(context: Activity) : DownloadListener {
                     DialogInterface.BUTTON_POSITIVE -> downloadHandler!!.onDownloadStart(
                         mActivity,
                         userPreferences!!,
-                        url,
-                        userAgent,
-                        contentDisposition,
-                        mimetype,
-                        downloadSize
+                        com.arktosbrowser.mobile.download.DownloadRequestMetadata(
+                            url, userAgent, contentDisposition, mimetype, downloadSize
+                        )
                     )
 
                     DialogInterface.BUTTON_NEUTRAL -> {
@@ -175,11 +173,9 @@ class LightningDownloadListener(context: Activity) : DownloadListener {
             downloadHandler!!.onDownloadStart(
                 mActivity,
                 userPreferences!!,
-                url,
-                userAgent,
-                contentDisposition,
-                mimetype,
-                downloadSize
+                com.arktosbrowser.mobile.download.DownloadRequestMetadata(
+                    url, userAgent, contentDisposition, mimetype, downloadSize
+                )
             )
         }
     }

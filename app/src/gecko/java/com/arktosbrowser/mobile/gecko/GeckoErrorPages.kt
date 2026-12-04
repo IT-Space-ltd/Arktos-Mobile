@@ -12,6 +12,8 @@ import com.arktosbrowser.mobile.network.NavigationDecision
 import com.arktosbrowser.mobile.preference.UserPreferences
 import com.arktosbrowser.mobile.rust.ArktosCore
 import com.arktosbrowser.mobile.rust.ArktosCore.buildErrorPage
+import com.arktosbrowser.mobile.rust.BlockPageContent
+import com.arktosbrowser.mobile.rust.HttpsWarningPageContent
 import org.mozilla.geckoview.WebRequestError
 import java.io.IOException
 
@@ -125,28 +127,32 @@ class GeckoErrorPages(
     private fun httpsOnlyWarningPage(cleartextUrl: String): String =
         ArktosCore.buildHttpsWarningPage(
             blockPageColor(),
-            activity.getString(R.string.https_only_title),
-            "NET::ERR_CLEARTEXT_NOT_PERMITTED",
-            cleartextUrl,
-            activity.getString(R.string.https_only_hint),
-            activity.getString(R.string.https_only_upgrade),
-            HttpsOnlyGate.upgradedUrl(cleartextUrl),
-            activity.getString(R.string.proceed),
-            HttpsOnlyGate.proceedUrl(cleartextUrl),
-            activity.getString(R.string.go_back)
+            HttpsWarningPageContent(
+                title = activity.getString(R.string.https_only_title),
+                error = "NET::ERR_CLEARTEXT_NOT_PERMITTED",
+                blockedUrl = cleartextUrl,
+                hint = activity.getString(R.string.https_only_hint),
+                httpsLabel = activity.getString(R.string.https_only_upgrade),
+                httpsUrl = HttpsOnlyGate.upgradedUrl(cleartextUrl),
+                proceedLabel = activity.getString(R.string.proceed),
+                proceedUrl = HttpsOnlyGate.proceedUrl(cleartextUrl),
+                goBackLabel = activity.getString(R.string.go_back)
+            )
         )
 
     /** The ad-blocker interstitial — "proceed" reloads the URL. */
     private fun blockedAdsPage(url: String): String =
         ArktosCore.buildBlockPage(
             blockPageColor(),
-            activity.getString(R.string.page_blocked),
-            activity.getString(R.string.page_blocked_adblocker),
-            url,
-            activity.getString(R.string.page_blocked_hint),
-            activity.getString(R.string.proceed),
-            activity.getString(R.string.go_back),
-            true
+            BlockPageContent(
+                title = activity.getString(R.string.page_blocked),
+                error = activity.getString(R.string.page_blocked_adblocker),
+                blockedUrl = url,
+                hint = activity.getString(R.string.page_blocked_hint),
+                proceedLabel = activity.getString(R.string.proceed),
+                goBackLabel = activity.getString(R.string.go_back),
+                showProceed = true
+            )
         )
 
     /**

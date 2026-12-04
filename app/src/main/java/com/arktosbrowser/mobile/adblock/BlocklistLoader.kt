@@ -360,7 +360,7 @@ class BlocklistLoader @Inject constructor(
         sub: StoreAdblockSubscription,
         forceRefresh: Boolean
     ): Single<String> {
-        val cacheFile = File(subscriptionCacheDir(), md5(sub.id))
+        val cacheFile = File(subscriptionCacheDir(), sha256(sub.id))
         val fresh = !forceRefresh &&
             sub.lastUpdated > 0uL &&
             System.currentTimeMillis() - sub.lastUpdated.toLong() < STALE_AFTER_MS &&
@@ -443,7 +443,7 @@ class BlocklistLoader @Inject constructor(
     }
 }
 
-private fun md5(value: String): String =
-    MessageDigest.getInstance("MD5")
+private fun sha256(value: String): String =
+    MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray())
         .joinToString("") { "%02x".format(it) }

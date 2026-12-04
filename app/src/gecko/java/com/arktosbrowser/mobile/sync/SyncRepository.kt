@@ -61,25 +61,21 @@ class SyncRepository @Inject constructor(
 
             inAppTick?.let { inAppHandler.removeCallbacks(it) }
             inAppServeTick?.let { inAppHandler.removeCallbacks(it) }
-            val serve = object : Runnable {
-                override fun run() {
-                    kotlin.concurrent.thread(name = "arktos-sync-serve") {
-                        runCatching {
-                            ArktosCore.syncTransportDrain(
-                                ctx.filesDir.absolutePath)
-                        }
+            val serve = Runnable {
+                kotlin.concurrent.thread(name = "arktos-sync-serve") {
+                    runCatching {
+                        ArktosCore.syncTransportDrain(
+                            ctx.filesDir.absolutePath)
                     }
-                    inAppHandler.postDelayed(this, SERVE_MS)
                 }
+                inAppServeTick?.let { inAppHandler.postDelayed(it, SERVE_MS) }
             }
             inAppServeTick = serve
             inAppHandler.postDelayed(serve, SERVE_MS)
             if (minutes < 15L) {
-                val tick = object : Runnable {
-                    override fun run() {
-                        SyncWorker.runNow(ctx)
-                        inAppHandler.postDelayed(this, minutes * 60_000L)
-                    }
+                val tick = Runnable {
+                    SyncWorker.runNow(ctx)
+                    inAppTick?.let { inAppHandler.postDelayed(it, minutes * 60_000L) }
                 }
                 inAppTick = tick
                 inAppHandler.postDelayed(tick, minutes * 60_000L)

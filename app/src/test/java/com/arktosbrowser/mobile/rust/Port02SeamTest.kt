@@ -99,7 +99,16 @@ class Port02SeamTest {
     @Test
     fun `block page builds buttons`() {
         val html = ArktosCore.buildBlockPage(
-            "", "Blocked", "reason", "https://ads.example/", "hint", "Proceed", "Back", true
+            "",
+            BlockPageContent(
+                title = "Blocked",
+                error = "reason",
+                blockedUrl = "https://ads.example/",
+                hint = "hint",
+                proceedLabel = "Proceed",
+                goBackLabel = "Back",
+                showProceed = true
+            )
         )
         assertTrue(html.contains("location.href = 'https://ads.example/';"))
         assertTrue(html.contains(">Proceed</button>"))

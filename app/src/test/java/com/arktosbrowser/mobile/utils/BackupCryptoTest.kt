@@ -5,8 +5,8 @@ package com.arktosbrowser.mobile.utils
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -28,30 +28,24 @@ class BackupCryptoTest {
     @Test
     fun `wrong password is rejected`() {
         val blob = BackupCrypto.encrypt(payload, "right")
-        try {
+        assertThrows(BackupCrypto.BackupCryptoException::class.java) {
             BackupCrypto.decrypt(blob, "wrong")
-            fail("expected BackupCryptoException")
-        } catch (expected: BackupCrypto.BackupCryptoException) {
         }
     }
 
     @Test
     fun `truncated blob is rejected`() {
         val blob = BackupCrypto.encrypt(payload, "pw")
-        try {
+        assertThrows(BackupCrypto.BackupCryptoException::class.java) {
             BackupCrypto.decrypt(blob.copyOf(blob.size - 4), "pw")
-            fail("expected BackupCryptoException")
-        } catch (expected: BackupCrypto.BackupCryptoException) {
         }
     }
 
     @Test
     fun `foreign file is rejected`() {
         assertFalse(BackupCrypto.isBackupBlob("plain text".toByteArray()))
-        try {
+        assertThrows(BackupCrypto.BackupCryptoException::class.java) {
             BackupCrypto.decrypt("plain text".toByteArray(), "pw")
-            fail("expected BackupCryptoException")
-        } catch (expected: BackupCrypto.BackupCryptoException) {
         }
     }
 
@@ -59,10 +53,8 @@ class BackupCryptoTest {
     fun `tampering breaks the tag`() {
         val blob = BackupCrypto.encrypt(payload, "pw")
         blob[blob.size - 1] = (blob[blob.size - 1] + 1).toByte()
-        try {
+        assertThrows(BackupCrypto.BackupCryptoException::class.java) {
             BackupCrypto.decrypt(blob, "pw")
-            fail("expected BackupCryptoException")
-        } catch (expected: BackupCrypto.BackupCryptoException) {
         }
     }
 

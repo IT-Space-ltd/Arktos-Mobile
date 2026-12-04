@@ -125,7 +125,10 @@ class ArktosCookieChromeClient(
     override fun onGeolocationPermissionsShowPrompt(origin: String,
                                                     callback: GeolocationPermissions.Callback) {
         uiController.requestRuntimePermissions(geoLocationPermissions.toSet()) { granted ->
-            if (!granted) return@requestRuntimePermissions // TODO show message and/or turn off setting
+            if (!granted) {
+                callback.invoke(origin, false, false)
+                return@requestRuntimePermissions
+            }
             val remember = true
             MaterialAlertDialogBuilder(activity).apply {
                 setTitle(activity.getString(R.string.location))

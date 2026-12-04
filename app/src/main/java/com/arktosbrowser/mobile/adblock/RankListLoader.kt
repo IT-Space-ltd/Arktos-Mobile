@@ -217,6 +217,21 @@ class RankListLoader @Inject constructor(
      * tests. Call on a background scheduler.
      */
     internal fun performUpdate(sources: List<RankListSource>): Boolean {
+        val downloadResult = downloadSources(sources)
+        if (!downloadResult.wroteAny) {
+            return false
+        }
+        val sweepFailed = sweepUnusableRankFiles()
+        val reloaded = runCatching { ArktosCore.reloadRankLists() }.isSuccess
+        if (!reloaded) {
+            logger.log(TAG, "Merged rank table did not reload")
+        }
+        return reloaded && !downloadResult.failed && !sweepFailed
+    }
+
+    private data class DownloadResult(val wroteAny: Boolean, val failed: Boolean)
+
+    private fun downloadSources(sources: List<RankListSource>): DownloadResult {
         var failed = false
         var wrote = false
         for (source in sources) {
@@ -231,30 +246,29 @@ class RankListLoader @Inject constructor(
                 failed = true
             }
         }
-        if (!wrote) {
-            return false
-        }
+        return DownloadResult(wrote, failed)
+    }
+
+    private fun sweepUnusableRankFiles(): Boolean {
+        var failed = false
         // Sweep every known drop point (not just the ones this run
         // wrote): a file yielding no usable entries is junk — corrupt
         // zip, error page — and gets dropped so it can neither fail
         // the reload nor jam a sibling's future commits.
         for (source in ArktosCore.rankListSources()) {
             val file = File(rankDir(), source.fileName)
-            if (file.exists() && ArktosCore.rankFileEntries(source.fileName) == 0L) {
-                logger.log(TAG, "${source.fileName} yielded no usable entries — dropping it")
-                try {
-                    Files.delete(file.toPath())
-                } catch (e: IOException) {
-                    logger.log(TAG, "Unable to drop unusable rank list ${source.fileName}", e)
-                }
-                failed = true
+            if (!file.exists() || ArktosCore.rankFileEntries(source.fileName) != 0L) {
+                continue
             }
+            logger.log(TAG, "${source.fileName} yielded no usable entries — dropping it")
+            try {
+                Files.delete(file.toPath())
+            } catch (e: IOException) {
+                logger.log(TAG, "Unable to drop unusable rank list ${source.fileName}", e)
+            }
+            failed = true
         }
-        val reloaded = runCatching { ArktosCore.reloadRankLists() }.isSuccess
-        if (!reloaded) {
-            logger.log(TAG, "Merged rank table did not reload")
-        }
-        return reloaded && !failed
+        return failed
     }
 
     /**

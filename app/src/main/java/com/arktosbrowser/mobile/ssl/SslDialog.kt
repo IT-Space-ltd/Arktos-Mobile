@@ -14,11 +14,20 @@ import android.view.View.MeasureSpec
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+data class SslSiteStatus(
+    val host: String,
+    val trancoRank: Long,
+    val majesticRank: Long,
+    val darkTheme: Boolean,
+    val cookieCount: Int,
+    val blockingEnabled: Boolean,
+    val javaScriptEnabled: Boolean
+)
+
 /**
  * Shows an informative dialog with the provided [SslCertificate] information.
- * [rank] is the host's merged Tranco+Majestic site rank (0 = unranked) and
- * [darkTheme] picks the legible half of the desktop's verdict palette —
- * both feed the desktop-parity trust row and icon tint.
+ * [status] carries the host, merged Tranco/Majestic inputs, theme choice,
+ * and per-site trust counters that feed the desktop-parity rows.
  *
  * The desktop SitePanel's trust rows ride along: connection verdict,
  * cookie count, per-site content blocking and JavaScript state. When the
@@ -29,47 +38,41 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 fun Context.showSslDialog(
     sslCertificate: SslCertificate?,
     sslState: SslState,
-    host: String,
-    trancoRank: Long,
-    majesticRank: Long,
-    darkTheme: Boolean,
-    cookieCount: Int,
-    blockingEnabled: Boolean,
-    javaScriptEnabled: Boolean
+    status: SslSiteStatus
 ) {
     val dateFormat = DateFormat.getDateFormat(applicationContext)
     // The verdict color follows the merged (best) rank — same number
     // the toolbar icon's tint uses.
-    val mergedRank = listOf(trancoRank, majesticRank).filter { it > 0 }.minOrNull() ?: 0
+    val mergedRank = listOf(status.trancoRank, status.majesticRank).filter { it > 0 }.minOrNull() ?: 0
 
     val contentView = inflater.inflate(R.layout.dialog_ssl_info, null, false).apply {
         val connectionText = findViewById<TextView>(R.id.ssl_layout_connection)
         connectionText.text = sslConnectionLabel(sslState)
-        connectionText.setTextColor(sslVerdictColor(sslState, mergedRank, darkTheme))
+        connectionText.setTextColor(sslVerdictColor(sslState, mergedRank, status.darkTheme))
 
         bindCertificateRows(this, sslCertificate, dateFormat)
 
         findViewById<TextView>(R.id.ssl_layout_rank_tranco).text =
-            if (trancoRank > 0) "#${String.format("%,d", trancoRank)}"
+            if (status.trancoRank > 0) "#${String.format("%,d", status.trancoRank)}"
             else getString(R.string.ssl_rank_unranked)
         findViewById<TextView>(R.id.ssl_layout_rank_majestic).text =
-            if (majesticRank > 0) "#${String.format("%,d", majesticRank)}"
+            if (status.majesticRank > 0) "#${String.format("%,d", status.majesticRank)}"
             else getString(R.string.ssl_rank_unranked)
         findViewById<TextView>(R.id.ssl_layout_cookies).text =
-            getString(R.string.cookies_count, cookieCount)
+            getString(R.string.cookies_count, status.cookieCount)
         findViewById<TextView>(R.id.ssl_layout_blocking).text =
-            getString(if (blockingEnabled) R.string.site_blocking_on else R.string.site_blocking_off)
+            getString(if (status.blockingEnabled) R.string.site_blocking_on else R.string.site_blocking_off)
         findViewById<TextView>(R.id.ssl_layout_javascript).text =
-            getString(if (javaScriptEnabled) R.string.site_js_on else R.string.site_js_off)
+            getString(if (status.javaScriptEnabled) R.string.site_js_on else R.string.site_js_off)
     }
 
     val icon = createSslDrawableForState(sslState)?.mutate()?.apply {
-        setColorFilter(sslVerdictColor(sslState, mergedRank, darkTheme), android.graphics.PorterDuff.Mode.SRC_IN)
+        setColorFilter(sslVerdictColor(sslState, mergedRank, status.darkTheme), android.graphics.PorterDuff.Mode.SRC_IN)
     }
 
     val dialog = MaterialAlertDialogBuilder(this)
         .setIcon(icon)
-        .setTitle(host.ifBlank { sslCertificate?.issuedTo?.cName ?: "" })
+        .setTitle(status.host.ifBlank { sslCertificate?.issuedTo?.cName ?: "" })
         .setView(contentView)
         .setPositiveButton(R.string.action_ok, null)
         .resizeAndShow()
