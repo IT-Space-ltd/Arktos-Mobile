@@ -42,7 +42,10 @@ class HistoryPageFactory @Inject constructor(
                     id("content") {
                         list.forEach {
                             appendChild(repeatedElement.clone {
-                                tag("a") { attr("href", it.url) }
+                                tag("a") {
+                                    attr("href", it.url)
+                                    attr("aria-label", it.title)
+                                }
                                 id("title") { text(it.title) }
                                 id("url") { text(it.url) }
                                 id("date") { text(resources.getString(R.string.last_loaded) + " " + getDateTime(it.lastTimeVisited)) }

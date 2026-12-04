@@ -44,26 +44,39 @@ class DownloadPageFactory @Inject constructor(
                     id("content") {
                         if (list.isEmpty()) {
                             appendChild(repeatableElement.clone {
+                                tag("a") {
+                                    removeAttr("href")
+                                    removeAttr("aria-label")
+                                }
                                 id("title") { text(application.getString(R.string.downloads_empty)) }
                                 id("url") { text("") }
                             })
                         } else {
                             appendChild(repeatableElement.clone {
-                                tag("a") { attr("href", DownloadsPageActions.CLEAR_URL) }
+                                tag("a") {
+                                    attr("href", DownloadsPageActions.CLEAR_URL)
+                                    attr("aria-label", application.getString(R.string.downloads_clear_all))
+                                }
                                 id("title") { text(application.getString(R.string.downloads_clear_all)) }
                                 id("url") { text("") }
                             })
                         }
                         list.forEach {
                             appendChild(repeatableElement.clone {
-                                tag("a") { attr("href", createFileUrl(it.title)) }
+                                tag("a") {
+                                    attr("href", createFileUrl(it.title))
+                                    attr("aria-label", createFileTitle(it))
+                                }
                                 id("title") { text(createFileTitle(it)) }
                                 id("url") { text(it.url) }
                             })
                             // Retry row — taps navigate to the source URL
                             // and the download listener re-offers it.
                             appendChild(repeatableElement.clone {
-                                tag("a") { attr("href", it.url) }
+                                tag("a") {
+                                    attr("href", it.url)
+                                    attr("aria-label", application.getString(R.string.downloads_retry))
+                                }
                                 id("title") { text(application.getString(R.string.downloads_retry)) }
                                 id("url") { text(it.url) }
                             })

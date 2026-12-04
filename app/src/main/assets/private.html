@@ -2,12 +2,12 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 
 <head>
     <meta content="en-us" http-equiv="Content-Language" />
     <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${TITLE}</title>
     <style>
 
@@ -18,7 +18,7 @@
 
         /* Private-branded variant of the start page: deep
            private-browsing navy instead of the light aurora gradient.
-           The gradient lives on a viewport-height <html> so short
+           The gradient lives on a viewport-height html element so short
            content leaves no banded seam at the bottom. */
         html {
             min-height: 100%;
@@ -197,7 +197,7 @@
         }
 
         /* Dark variant: IncognitoPageFactory adds the arktos-dark class
-           to <html> when the start page follows a dark app theme — the
+           to the html element when the start page follows a dark app theme — the
            already-dark navy palette deepens further. */
         html.arktos-dark {
             background: linear-gradient(to bottom, #1a2a52 0%, #101a33 60%, #0b1327 100%);
@@ -240,13 +240,13 @@
         <div class="modal-content">
             <h1 id="edit_shortcuts">Edit shortcuts</h1>
             <br>
-            <label for="link1">Link 1:</label><br>
+            <label for="link1inp">Link 1:</label><br>
             <input type="url" id="link1inp" name="link1" value="https://github.com/IT-Space-2026/Arktos-Mobile/releases"><br><br>
-            <label for="link2">Link 2:</label><br>
+            <label for="link2inp">Link 2:</label><br>
             <input type="url" id="link2inp" name="link2" value="https://it-space.info"><br><br>
-            <label for="link3">Link 3:</label><br>
+            <label for="link3inp">Link 3:</label><br>
             <input type="url" id="link3inp" name="link3" value="https://arktos-browser.com"><br><br>
-            <label for="link4">Link 4:</label><br>
+            <label for="link4inp">Link 4:</label><br>
             <input type="url" id="link4inp" name="link4" value="https://github.com/IT-Space-2026/Arktos-Mobile/security"><br>
             <div class="modal-actions">
                 <button class="close button-material" id="close">Close</button>

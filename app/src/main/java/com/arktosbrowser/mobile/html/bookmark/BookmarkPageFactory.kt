@@ -91,7 +91,10 @@ class BookmarkPageFactory @Inject constructor(
                 id("content") {
                     list.forEach {
                         appendChild(repeatableElement.clone {
-                            tag("a") { attr("href", it.url) }
+                            tag("a") {
+                                attr("href", it.url)
+                                attr("aria-label", it.title)
+                            }
                             tag("img") { attr("src", it.iconUrl) }
                             id("title") { appendText(it.title) }
                         })

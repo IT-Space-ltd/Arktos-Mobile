@@ -45,6 +45,41 @@ class StartPageTest {
     private val privatePage by lazy { loadAsset("private.html") }
 
     @Test
+    fun `bundled pages declare language title and scalable viewport`() {
+        listOf(
+            "bookmark.html",
+            "changelog.html",
+            "homepage.html",
+            "list.html",
+            "onboarding.html",
+            "private.html"
+        ).forEach { name ->
+            val page = loadAsset(name)
+            assertTrue("$name missing document language", page.contains("<html lang=\"en\""))
+            assertTrue("$name missing title", Regex("<title[\\s>]").containsMatchIn(page))
+            assertFalse("$name disables zoom", page.contains("user-scalable=no"))
+            assertFalse("$name clamps maximum scale", page.contains("maximum-scale"))
+        }
+    }
+
+    @Test
+    fun `shortcut editor inputs have matching labels`() {
+        listOf(homepage, privatePage).forEach { page ->
+            (1..4).forEach { i ->
+                assertTrue(page.contains("<label for=\"link${i}inp\">"))
+            }
+        }
+    }
+
+    @Test
+    fun `generated row templates have accessible link names`() {
+        listOf("bookmark.html", "list.html").forEach { name ->
+            assertTrue(loadAsset(name).contains("aria-label='\${TITLE}'"))
+        }
+        assertTrue(loadAsset("bookmark.html").contains("alt=''"))
+    }
+
+    @Test
     fun `aurora artwork is bundled as assets`() {
         listOf(
             "aurora-wave.svg",

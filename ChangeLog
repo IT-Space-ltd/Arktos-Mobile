@@ -6,6 +6,14 @@ notes; `app/src/main/assets/changelog.html` renders the same entries
 inside the app (Settings → About → Changelog, or arktos://changelog).
 When you add an entry here, mirror it in the HTML page.
 
+1.2.17 — SonarLint accessibility and reliability fixes
+
+- Bundled HTML page accessibility cleanup: document language metadata,
+  scalable viewports, correct labels for shortcut URL inputs,
+  accessible bookmark/history/download row links, an onboarding page
+  title, semantic centering instead of the deprecated center element,
+  and removal of dead commented-out prototype markup.
+
 1.2.16 — Ad-block list refresh + dependency updates
 
 - Bundled ad-block hosts.txt refreshed to the latest AdAway upstream
