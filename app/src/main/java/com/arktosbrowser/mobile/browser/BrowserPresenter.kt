@@ -263,18 +263,7 @@ class BrowserPresenter(
         logger.log(TAG, "deleting tab...")
         val tabToDelete = tabsModel.getTabAtPosition(position) ?: return
 
-        recentTabModel.addClosedTab(tabToDelete.saveState())
-        // Feed the History screen's "Recently closed tabs" section —
-        // the in-memory model only restores the last tab; this
-        // records title+url persistently for the Iceraven-style row.
-        // Never incognito — that list survives the session.
-        if (!isIncognito) (view as? android.content.Context)?.let { ctx ->
-            runCatching {
-                com.arktosbrowser.mobile.history.RecentlyClosedTabs.add(
-                    ctx, tabToDelete.title.orEmpty(), tabToDelete.url.orEmpty()
-                )
-            }
-        }
+        recordClosedTab(tabToDelete)
 
         if(!back && tabToDelete.isNewTab) tabToDelete.isNewTab = false
 
@@ -282,34 +271,17 @@ class BrowserPresenter(
         val shouldClose = shouldClose && isShown && tabToDelete.isNewTab || intented == currentTab && back && isShown
         val currentTab = tabsModel.currentTab
 
-        if (tabsModel.size() == 1
-            && currentTab != null
-            && currentTab.url.isFileUrl()
-            && currentTab.url == mapHomepageToCurrentUrl()
-            && userPreferences.closeOnLastTab
-            && !keepAlive) {
+        if (shouldCloseActivityForLastHomepageTab(currentTab, keepAlive)) {
             view.closeActivity()
             return
-        } else {
-            if (isShown) {
-                view.removeTabView()
-            }
-            val currentDeleted = tabsModel.deleteTab(position)
-            if (currentDeleted) {
-                tabChanged(tabsModel.indexOfCurrentTab())
-            }
         }
+        removeTabFromModel(position, isShown)
 
         val afterTab = tabsModel.currentTab
         view.notifyTabViewRemoved(position)
 
         if (afterTab == null) {
-            if(userPreferences.closeOnLastTab && !keepAlive){
-                view.closeBrowser()
-            }
-            else{
-                newTab(UrlInitializer(if (isIncognito) "$FILE${incognitoPageFactory.createIncognitoPage()}" else mapHomepageToCurrentUrl()), true)
-            }
+            handleEmptyTabModel(keepAlive)
             return
         } else if (afterTab !== currentTab) {
             view.notifyTabViewChanged(tabsModel.indexOfCurrentTab())
@@ -323,6 +295,50 @@ class BrowserPresenter(
         view.updateTabNumber(tabsModel.size())
 
         logger.log(TAG, "...deleted tab")
+    }
+
+    private fun recordClosedTab(tabToDelete: Page) {
+        recentTabModel.addClosedTab(tabToDelete.saveState())
+        // Feed the History screen's "Recently closed tabs" section —
+        // the in-memory model only restores the last tab; this
+        // records title+url persistently for the Iceraven-style row.
+        // Never incognito — that list survives the session.
+        if (isIncognito) return
+        (view as? android.content.Context)?.let { ctx ->
+            runCatching {
+                com.arktosbrowser.mobile.history.RecentlyClosedTabs.add(
+                    ctx, tabToDelete.title.orEmpty(), tabToDelete.url.orEmpty()
+                )
+            }
+        }
+    }
+
+    private fun shouldCloseActivityForLastHomepageTab(currentTab: Page?, keepAlive: Boolean): Boolean {
+        return tabsModel.size() == 1 &&
+            currentTab != null &&
+            currentTab.url.isFileUrl() &&
+            currentTab.url == mapHomepageToCurrentUrl() &&
+            userPreferences.closeOnLastTab &&
+            !keepAlive
+    }
+
+    private fun removeTabFromModel(position: Int, isShown: Boolean) {
+        if (isShown) {
+            view.removeTabView()
+        }
+        val currentDeleted = tabsModel.deleteTab(position)
+        if (currentDeleted) {
+            tabChanged(tabsModel.indexOfCurrentTab())
+        }
+    }
+
+    private fun handleEmptyTabModel(keepAlive: Boolean) {
+        if(userPreferences.closeOnLastTab && !keepAlive){
+            view.closeBrowser()
+        }
+        else{
+            newTab(UrlInitializer(if (isIncognito) "$FILE${incognitoPageFactory.createIncognitoPage()}" else mapHomepageToCurrentUrl()), true)
+        }
     }
 
     /**

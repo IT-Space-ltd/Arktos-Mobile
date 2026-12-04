@@ -72,17 +72,8 @@ class WebViewProfile(
             areas
         }
 
-        if (StorageArea.Cookies in expanded) {
-            CookieManager.getInstance().removeAllCookies(null)
-        }
-        if (StorageArea.LocalStorage in expanded || StorageArea.IndexedDb in expanded) {
-            WebStorage.getInstance().deleteAllData()
-        }
-        if (StorageArea.FormData in expanded || StorageArea.HttpAuth in expanded) {
-            val database = WebViewDatabase.getInstance(context)
-            if (StorageArea.FormData in expanded) database.clearFormData()
-            if (StorageArea.HttpAuth in expanded) database.clearHttpAuthUsernamePassword()
-        }
+        clearCookieAndStorageAreas(expanded)
+        clearFormAndHttpAuthAreas(expanded)
 
         // The browser-managed login vault (WebViewLoginBridge) is
         // form data — a FormData clear must empty it too.
@@ -90,6 +81,29 @@ class WebViewProfile(
             LoginVaults.get(context).clear()
         }
 
+        clearWebViewInstanceAreas(expanded)
+        clearSitePermissionsIfRequested(expanded)
+        clearAppPrivateDataIfRequested(expanded)
+    }
+
+    private fun clearCookieAndStorageAreas(expanded: Set<StorageArea>) {
+        if (StorageArea.Cookies in expanded) {
+            CookieManager.getInstance().removeAllCookies(null)
+        }
+        if (StorageArea.LocalStorage in expanded || StorageArea.IndexedDb in expanded) {
+            WebStorage.getInstance().deleteAllData()
+        }
+    }
+
+    private fun clearFormAndHttpAuthAreas(expanded: Set<StorageArea>) {
+        if (StorageArea.FormData in expanded || StorageArea.HttpAuth in expanded) {
+            val database = WebViewDatabase.getInstance(context)
+            if (StorageArea.FormData in expanded) database.clearFormData()
+            if (StorageArea.HttpAuth in expanded) database.clearHttpAuthUsernamePassword()
+        }
+    }
+
+    private fun clearWebViewInstanceAreas(expanded: Set<StorageArea>) {
         // Instance-level clears (disk cache, saved form data, SSL
         // decisions) need a live WebView object; a throwaway instance is
         // enough — these APIs all act on the shared partition.
@@ -104,7 +118,9 @@ class WebViewProfile(
                 destroy()
             }
         }
+    }
 
+    private fun clearSitePermissionsIfRequested(expanded: Set<StorageArea>) {
         // Remembered site-permission grants — GeolocationPermissions
         // is the only origin-scoped permission store WebView keeps.
         // clearAll() is API 30+, so iterate origins (works on 26+).
@@ -115,7 +131,9 @@ class WebViewProfile(
                 }
             }
         }
+    }
 
+    private fun clearAppPrivateDataIfRequested(expanded: Set<StorageArea>) {
         // The sledgehammer the old eraseWebStorage path used for
         // incognito hardening: delete the partition's data dir.
         // [dataDirName] is this process's own partition — inside the

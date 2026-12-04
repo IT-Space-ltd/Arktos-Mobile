@@ -32,29 +32,32 @@ class WebRtcPermissionsModel @Inject constructor() {
         val requiredPermissions = permissionRequest.requiredPermissions()
 
         if (resourceGrantMap[host]?.containsAll(requiredResources.asList()) == true) {
-            view.requestPermissions(requiredPermissions) { permissionsGranted ->
-                if (permissionsGranted) {
-                    permissionRequest.grant(requiredResources)
-                } else {
-                    permissionRequest.deny()
-                }
+            requestSystemPermissions(permissionRequest, view, requiredPermissions) {
+                permissionRequest.grant(requiredResources)
             }
         } else {
             view.requestResources(host, requiredResources) { resourceGranted ->
-                if (resourceGranted) {
-                    view.requestPermissions(requiredPermissions) { permissionsGranted ->
-                        if (permissionsGranted) {
-                            resourceGrantMap[host]?.addAll(requiredResources)
-                                ?: resourceGrantMap.put(host, requiredResources.toHashSet())
-                            permissionRequest.grant(requiredResources)
-                        } else {
-                            permissionRequest.deny()
-                        }
-                    }
-                } else {
+                if (!resourceGranted) {
                     permissionRequest.deny()
+                    return@requestResources
+                }
+                requestSystemPermissions(permissionRequest, view, requiredPermissions) {
+                    resourceGrantMap[host]?.addAll(requiredResources)
+                        ?: resourceGrantMap.put(host, requiredResources.toHashSet())
+                    permissionRequest.grant(requiredResources)
                 }
             }
+        }
+    }
+
+    private fun requestSystemPermissions(
+        permissionRequest: PermissionRequest,
+        view: WebRtcPermissionsView,
+        requiredPermissions: Set<String>,
+        onGranted: () -> Unit
+    ) {
+        view.requestPermissions(requiredPermissions) { permissionsGranted ->
+            if (permissionsGranted) onGranted() else permissionRequest.deny()
         }
     }
 

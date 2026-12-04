@@ -471,10 +471,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         setSupportActionBar(binding.toolbar)
         val actionBar = requireNotNull(supportActionBar)
 
-        if(userPreferences.translationEndpoint.contains("cookiejarapps.com") ||
-            userPreferences.translationEndpoint.contains("smartcookieweb.com")){
-            userPreferences.translationEndpoint = ""
-        }
+        migratePreferencesAndRecoveryState()
 
         //TODO make sure dark theme flag gets set correctly
         isDarkTheme = userPreferences.resolvedTheme(this).isDark || isIncognito()
@@ -486,6 +483,45 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             isFullScreen = userPreferences.fullScreenEnabled
         }
 
+        val primaryColor = initializeDrawerChrome()
+        configureActionBar(actionBar, primaryColor)
+        handleLaunchIntent(savedInstanceState)
+        maybeShowAppLockGate()
+    }
+
+    private fun migratePreferencesAndRecoveryState() {
+        if(userPreferences.translationEndpoint.contains("cookiejarapps.com") ||
+            userPreferences.translationEndpoint.contains("smartcookieweb.com")){
+            userPreferences.translationEndpoint = ""
+        }
+
+        val mPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val shouldRestoreTabs = mPrefs.getBoolean("shouldRestoreTabs", false)
+
+        if (userPreferences.incognito) {
+            WebUtils.clearHistory(this, historyModel, databaseScheduler)
+            WebUtils.clearCookies(this)
+
+            if (userPreferences.restoreLostTabsEnabled) {
+                val editor = mPrefs.edit()
+                editor.putBoolean("shouldRestoreTabs", true)
+                editor.apply()
+                userPreferences.restoreLostTabsEnabled = false
+            }
+        } else if (shouldRestoreTabs && userPreferences.restoreLostTabsEnabled == false && !userPreferences.incognito) {
+            val editor = mPrefs.edit()
+            editor.putBoolean("shouldRestoreTabs", false)
+            editor.commit()
+            userPreferences.restoreLostTabsEnabled = true
+        }
+
+        if(userPreferences.firstLaunch111 && userPreferences.searchSuggestionChoice == 4){
+            userPreferences.searchSuggestionChoice = 5
+            userPreferences.firstLaunch111 = false
+        }
+    }
+
+    private fun initializeDrawerChrome(): Int {
         // initialize background ColorDrawable
         val primaryColor = ThemeUtils.getPrimaryColor(this)
         backgroundDrawable.color = primaryColor
@@ -499,11 +535,8 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         if(userPreferences.bottomBar && userPreferences.navbar){
             val sizeInDP = 56f
-
             val marginInDp = TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, sizeInDP, resources
-                    .displayMetrics)
-
+                    TypedValue.COMPLEX_UNIT_DIP, sizeInDP, resources.displayMetrics)
             val param = binding.toolbar.layoutParams as ViewGroup.MarginLayoutParams
             param.setMargins(binding.toolbar.marginLeft, binding.toolbar.marginTop, binding.toolbar.marginRight, marginInDp.roundToInt())
             binding.toolbar.layoutParams = param
@@ -511,7 +544,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         setNavigationDrawerWidth()
         binding.drawerLayout.addDrawerListener(DrawerLocker())
-
         webPageBitmap = drawable(R.drawable.ic_webpage).toBitmap()
 
         tabsView = if (shouldShowTabsInDrawer) {
@@ -519,38 +551,15 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         } else {
             TabsDesktopView(this, userPreferences = userPreferences).also(findViewById<FrameLayout>(getTabsContainerId())::addView)
         }
-        var mPrefs = PreferenceManager.getDefaultSharedPreferences(this)
-        var shouldRestoreTabs = mPrefs.getBoolean("shouldRestoreTabs", false)
-
-        if (userPreferences.incognito) {
-
-            WebUtils.clearHistory(this, historyModel, databaseScheduler)
-            WebUtils.clearCookies(this)
-
-            if (userPreferences.restoreLostTabsEnabled) {
-                var editor = mPrefs.edit()
-                editor.putBoolean("shouldRestoreTabs", true)
-                editor.apply()
-                userPreferences.restoreLostTabsEnabled = false
-            }
-        } else if (shouldRestoreTabs && userPreferences.restoreLostTabsEnabled == false && !userPreferences.incognito) {
-            var editor = mPrefs.edit()
-            editor.putBoolean("shouldRestoreTabs", false)
-            editor.commit()
-            userPreferences.restoreLostTabsEnabled = true
-        }
-
-        if(userPreferences.firstLaunch111 && userPreferences.searchSuggestionChoice == 4){
-            userPreferences.searchSuggestionChoice = 5
-            userPreferences.firstLaunch111 = false
-        }
-
         bookmarksView = BookmarksDrawerView(this, this, userPreferences = userPreferences).also(findViewById<FrameLayout>(getBookmarksContainerId())::addView)
 
         if (shouldShowTabsInDrawer) {
             binding.tabsToolbarContainer.visibility = GONE
         }
+        return primaryColor
+    }
 
+    private fun configureActionBar(actionBar: androidx.appcompat.app.ActionBar, primaryColor: Int) {
         // set display options of the ActionBar
         actionBar.setDisplayShowTitleEnabled(false)
         actionBar.setDisplayShowHomeEnabled(false)
@@ -563,7 +572,12 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             width = LayoutParams.MATCH_PARENT
             height = LayoutParams.MATCH_PARENT
         }
+        bindToolbarViews(customView)
+        configureSearchView()
+        bindSearchSurface(customView, primaryColor)
+    }
 
+    private fun bindToolbarViews(customView: View) {
         tabCountView = customView.findViewById(R.id.tab_count_view)
         homeImageView = customView.findViewById(R.id.home_image_view)
         if (shouldShowTabsInDrawer && !isIncognito()) {
@@ -591,7 +605,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             newTabButtonClicked()
             true
         }
-
         customView.findViewById<FrameLayout>(R.id.more_button).setOnClickListener(this)
         customView.findViewById<FrameLayout>(R.id.download_button).setOnClickListener(this)
 
@@ -617,32 +630,16 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
                 true
             }
         }
+    }
 
+    private fun configureSearchView() {
         // create the search EditText in the ToolBar
-        searchView = customView.findViewById<SearchView>(R.id.search).apply {
+        searchView = toolbarBinding.root.findViewById<SearchView>(R.id.search).apply {
             // INCOG04 — incognito typing stays out of the keyboard's
             // learned dictionary.
             imeOptions = IncognitoImePolicy.imeOptions(imeOptions, isIncognito())
             toolbarBinding.searchSslStatus.setOnClickListener {
-                val tab = tabsManager.currentTab
-                val url = tab?.url.orEmpty()
-                // The profile counts name=value pairs for the page origin —
-                // the same site the desktop panel scopes its cookie row to.
-                val cookieCount = Engines.defaultProfile.getCookie(url)
-                    ?.split(';')?.count { it.contains('=') } ?: 0
-                val detail = Uri.parse(url).host
-                    ?.let { ArktosCore.siteRankDetail(it) }
-                showSslDialog(
-                    tab?.sslCertificate,
-                    tab?.currentSslState() ?: SslState.None,
-                    Uri.parse(url).host.orEmpty(),
-                    detail?.tranco?.toLong() ?: 0,
-                    detail?.majestic?.toLong() ?: 0,
-                    isDarkTheme,
-                    cookieCount,
-                    userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
-                    siteSettings.javaScriptEnabled(url)
-                )
+                showCurrentTabSslDialog()
             }
             toolbarBinding.searchSslStatus.updateVisibilityForContent()
 
@@ -669,7 +666,31 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
             initializeSearchSuggestions(this)
         }
+    }
 
+    private fun showCurrentTabSslDialog() {
+        val tab = tabsManager.currentTab
+        val url = tab?.url.orEmpty()
+        // The profile counts name=value pairs for the page origin —
+        // the same site the desktop panel scopes its cookie row to.
+        val cookieCount = Engines.defaultProfile.getCookie(url)
+            ?.split(';')?.count { it.contains('=') } ?: 0
+        val detail = Uri.parse(url).host
+            ?.let { ArktosCore.siteRankDetail(it) }
+        showSslDialog(
+            tab?.sslCertificate,
+            tab?.currentSslState() ?: SslState.None,
+            Uri.parse(url).host.orEmpty(),
+            detail?.tranco?.toLong() ?: 0,
+            detail?.majestic?.toLong() ?: 0,
+            isDarkTheme,
+            cookieCount,
+            userPreferences.adBlockEnabled && !allowListModel.isUrlAllowedAds(url),
+            siteSettings.javaScriptEnabled(url)
+        )
+    }
+
+    private fun bindSearchSurface(customView: View, primaryColor: Int) {
         toolbarBinding.searchRefresh.setOnClickListener {
             if (searchView?.hasFocus() == true) {
                 searchView?.setText("")
@@ -678,7 +699,6 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             }
         }
 
-
         searchBackground = customView.findViewById<View>(R.id.search_container).apply {
             // initialize search background color
             background.tint(getSearchBarColor(primaryColor, primaryColor))
@@ -686,7 +706,9 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         binding.drawerLayout.setDrawerShadow(R.drawable.drawer_right_shadow, GravityCompat.END)
         binding.drawerLayout.setDrawerShadow(R.drawable.drawer_left_shadow, GravityCompat.START)
+    }
 
+    private fun handleLaunchIntent(savedInstanceState: Bundle?) {
         var intent: Intent? = if (savedInstanceState == null) {
             intent
         } else {
@@ -695,22 +717,17 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         val launchedFromHistory = intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
 
-        if (intent?.action == INTENT_PANIC_TRIGGER
-            && userPreferences.panicTriggerEnabled
-        ) {
+        if (intent?.action == INTENT_PANIC_TRIGGER && userPreferences.panicTriggerEnabled) {
             setIntent(null)
             panicClean()
-        } else {
-            if (launchedFromHistory) {
-                intent = null
-            }
-            presenter?.setupTabs(intent)
-            handlePendingTabTransfer()
-            setIntent(null)
-
+            return
         }
-
-        maybeShowAppLockGate()
+        if (launchedFromHistory) {
+            intent = null
+        }
+        presenter?.setupTabs(intent)
+        handlePendingTabTransfer()
+        setIntent(null)
     }
 
     /**
@@ -1074,17 +1091,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             extraBar.setBackgroundColor(getColor(R.color.black))
         }
 
-        webPageBitmap?.let { webBitmap ->
-            if (!isIncognito() && !isColorMode() && !isDarkTheme) {
-                changeToolbarBackground(webBitmap, null)
-            } else if (!isIncognito() && currentView != null && !isDarkTheme) {
-                changeToolbarBackground(currentView.favicon ?: webBitmap, null)
-            } else if (!isIncognito() && !isDarkTheme) {
-                changeToolbarBackground(webBitmap, null)
-            } else if (userPreferences.navbarColChoice == ChooseNavbarCol.COLOR && !isIncognito()) {
-                changeToolbarColor(null)
-            }
-        }
+        updateToolbarTheme(currentView)
 
         // TODO layout transition causing memory leak
         //        content_frame.setLayoutTransition(new LayoutTransition());
@@ -1096,48 +1103,65 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         updateCookiePreference().subscribeOn(diskScheduler).subscribe()
         proxyUtils.updateProxySettings(this)
+        configureBottomNavigationBar(extraBar)
+    }
+
+    private fun updateToolbarTheme(currentView: Page?) {
+        webPageBitmap?.let { webBitmap ->
+            if (!isIncognito() && !isColorMode() && !isDarkTheme) {
+                changeToolbarBackground(webBitmap, null)
+            } else if (!isIncognito() && currentView != null && !isDarkTheme) {
+                changeToolbarBackground(currentView.favicon ?: webBitmap, null)
+            } else if (!isIncognito() && !isDarkTheme) {
+                changeToolbarBackground(webBitmap, null)
+            } else if (userPreferences.navbarColChoice == ChooseNavbarCol.COLOR && !isIncognito()) {
+                changeToolbarColor(null)
+            }
+        }
+    }
+
+    private fun configureBottomNavigationBar(extraBar: BottomNavigationView) {
         if(!userPreferences.navbar){
             extraBar.visibility = GONE
+            return
         }
-        else{
-            extraBar.visibility = VISIBLE
-            extraBar.menu.clear()
-            extraBar.inflateMenu(
-                    if (userPreferences.bookmarksAndTabsIconsSwapped) {
-                        R.menu.bottom_menu_swapped
-                    } else {
-                        R.menu.bottom_menu
-                    }
-            )
-            if(!userPreferences.showTabsInDrawer){
-                extraBar.menu.removeItem(R.id.tabs)
-            }
-            extraBar.setOnItemSelectedListener { item ->
-                when(item.itemId) {
-                    R.id.tabs -> {
-                        binding.drawerLayout.closeDrawer(getBookmarkDrawer())
-                        toggleDrawer(binding.drawerLayout, getTabDrawer())
-                        true
-                    }
-                    R.id.bookmarks -> {
-                        binding.drawerLayout.closeDrawer(getTabDrawer())
-                        toggleDrawer(binding.drawerLayout, getBookmarkDrawer())
-                        true
-                    }
-                    R.id.forward -> {
-                        tabsManager.currentTab?.goForward()
-                        true
-                    }
-                    R.id.back -> {
-                        tabsManager.currentTab?.goBack()
-                        true
-                    }
-                    R.id.home -> {
-                        tabsManager.currentTab?.loadHomePage()
-                        true
-                    }
-                    else -> false
+        extraBar.visibility = VISIBLE
+        extraBar.menu.clear()
+        extraBar.inflateMenu(
+                if (userPreferences.bookmarksAndTabsIconsSwapped) {
+                    R.menu.bottom_menu_swapped
+                } else {
+                    R.menu.bottom_menu
                 }
+        )
+        if(!userPreferences.showTabsInDrawer){
+            extraBar.menu.removeItem(R.id.tabs)
+        }
+        extraBar.setOnItemSelectedListener { item ->
+            when(item.itemId) {
+                R.id.tabs -> {
+                    binding.drawerLayout.closeDrawer(getBookmarkDrawer())
+                    toggleDrawer(binding.drawerLayout, getTabDrawer())
+                    true
+                }
+                R.id.bookmarks -> {
+                    binding.drawerLayout.closeDrawer(getTabDrawer())
+                    toggleDrawer(binding.drawerLayout, getBookmarkDrawer())
+                    true
+                }
+                R.id.forward -> {
+                    tabsManager.currentTab?.goForward()
+                    true
+                }
+                R.id.back -> {
+                    tabsManager.currentTab?.goBack()
+                    true
+                }
+                R.id.home -> {
+                    tabsManager.currentTab?.loadHomePage()
+                    true
+                }
+                else -> false
             }
         }
     }
@@ -1183,125 +1207,142 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         // Keyboard shortcuts
         if (event.action == KeyEvent.ACTION_DOWN) {
             when {
-                event.isCtrlPressed -> when (event.keyCode) {
-                    KeyEvent.KEYCODE_P -> {
-                        // Print
-                        tabsManager.currentTab?.createWebPagePrint()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_F -> {
-                        // Search in page
-                        findInPage()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_T -> {
-                        // Open new tab
-                        presenter?.newTab(
-                                homePageInitializer,
-                                true
-                        )
-                        return true
-                    }
-                    KeyEvent.KEYCODE_W -> {
-                        // Close current tab
-                        tabsManager.let { presenter?.deleteTab(it.indexOfCurrentTab()) }
-                        return true
-                    }
-                    KeyEvent.KEYCODE_Q -> {
-                        // Close browser
-                        closeBrowser()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_H -> {
-                        // History
-                        tabsManager.currentTab?.loadHistoryPage()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_B -> {
-                        // History
-                        addBookmark(tabsManager.currentTab!!.title, tabsManager.currentTab!!.url)
-                        return true
-                    }
-                    KeyEvent.KEYCODE_S -> {
-                        IntentUtils(this).shareUrl(tabsManager.currentTab?.url, tabsManager.currentTab?.title)
-                        return true
-                    }
-                    KeyEvent.KEYCODE_R -> {
-                        // Refresh current tab
-                        tabsManager.currentTab?.reload()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_DPAD_UP -> {
-                        if (binding.drawerLayout.isDrawerOpen(getBookmarkDrawer())) {
-                            binding.drawerLayout.closeDrawers()
-                        }
-                        binding.drawerLayout.openDrawer(getTabDrawer())
-                        return true
-                    }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (binding.drawerLayout.isDrawerOpen(getTabDrawer())) {
-                            binding.drawerLayout.closeDrawers()
-                        }
-                        binding.drawerLayout.openDrawer(getBookmarkDrawer())
-                        return true
-                    }
-                    KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        tabsManager.currentTab?.goBack()
-                    }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        tabsManager.currentTab?.goForward()
-                    }
-                    KeyEvent.KEYCODE_TAB -> {
-                        tabsManager.let {
-                            val nextIndex = if (event.isShiftPressed) {
-                                // Go back one tab
-                                if (it.indexOfCurrentTab() > 0) {
-                                    it.indexOfCurrentTab() - 1
-                                } else {
-                                    it.last()
-                                }
-                            } else {
-                                // Go forward one tab
-                                if (it.indexOfCurrentTab() < it.last()) {
-                                    it.indexOfCurrentTab() + 1
-                                } else {
-                                    0
-                                }
-                            }
-
-                            presenter?.tabChanged(nextIndex)
-                        }
-
-                        return true
-                    }
-                }
-                event.isAltPressed -> // Alt + tab number
-                    tabsManager.let {
-                        if (KeyEvent.KEYCODE_0 <= event.keyCode && event.keyCode <= KeyEvent.KEYCODE_9) {
-                            val nextIndex = if (event.keyCode > it.last() + KeyEvent.KEYCODE_1 || event.keyCode == KeyEvent.KEYCODE_0) {
-                                it.last()
-                            } else {
-                                event.keyCode - KeyEvent.KEYCODE_1
-                            }
-                            presenter?.tabChanged(nextIndex)
-                            return true
-                        }
-                    }
-                else -> when (event.keyCode) {
-                    KeyEvent.KEYCODE_SEARCH -> {
-                        // Highlight search field
-                        searchView?.requestFocus()
-                        searchView?.selectAll()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_F5 -> {
-                        tabsManager.currentTab?.reload()
-                        return true
-                    }
-                }
+                event.isCtrlPressed -> if (handleCtrlShortcut(event)) return true
+                event.isAltPressed -> if (handleAltShortcut(event)) return true
+                else -> if (handleUnmodifiedShortcut(event)) return true
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun handleCtrlShortcut(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_P -> {
+                // Print
+                tabsManager.currentTab?.createWebPagePrint()
+                return true
+            }
+            KeyEvent.KEYCODE_F -> {
+                // Search in page
+                findInPage()
+                return true
+            }
+            KeyEvent.KEYCODE_T -> {
+                // Open new tab
+                presenter?.newTab(
+                        homePageInitializer,
+                        true
+                )
+                return true
+            }
+            KeyEvent.KEYCODE_W -> {
+                // Close current tab
+                tabsManager.let { presenter?.deleteTab(it.indexOfCurrentTab()) }
+                return true
+            }
+            KeyEvent.KEYCODE_Q -> {
+                // Close browser
+                closeBrowser()
+                return true
+            }
+            KeyEvent.KEYCODE_H -> {
+                // History
+                tabsManager.currentTab?.loadHistoryPage()
+                return true
+            }
+            KeyEvent.KEYCODE_B -> {
+                // History
+                addBookmark(tabsManager.currentTab!!.title, tabsManager.currentTab!!.url)
+                return true
+            }
+            KeyEvent.KEYCODE_S -> {
+                IntentUtils(this).shareUrl(tabsManager.currentTab?.url, tabsManager.currentTab?.title)
+                return true
+            }
+            KeyEvent.KEYCODE_R -> {
+                // Refresh current tab
+                tabsManager.currentTab?.reload()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (binding.drawerLayout.isDrawerOpen(getBookmarkDrawer())) {
+                    binding.drawerLayout.closeDrawers()
+                }
+                binding.drawerLayout.openDrawer(getTabDrawer())
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (binding.drawerLayout.isDrawerOpen(getTabDrawer())) {
+                    binding.drawerLayout.closeDrawers()
+                }
+                binding.drawerLayout.openDrawer(getBookmarkDrawer())
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                tabsManager.currentTab?.goBack()
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                tabsManager.currentTab?.goForward()
+            }
+            KeyEvent.KEYCODE_TAB -> {
+                tabsManager.let {
+                    val nextIndex = if (event.isShiftPressed) {
+                        previousTabIndex(it)
+                    } else {
+                        nextTabIndex(it)
+                    }
+
+                    presenter?.tabChanged(nextIndex)
+                }
+
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun previousTabIndex(tabs: TabsManager): Int =
+        if (tabs.indexOfCurrentTab() > 0) {
+            tabs.indexOfCurrentTab() - 1
+        } else {
+            tabs.last()
+        }
+
+    private fun nextTabIndex(tabs: TabsManager): Int =
+        if (tabs.indexOfCurrentTab() < tabs.last()) {
+            tabs.indexOfCurrentTab() + 1
+        } else {
+            0
+        }
+
+    private fun handleAltShortcut(event: KeyEvent): Boolean {
+        // Alt + tab number
+        if (KeyEvent.KEYCODE_0 <= event.keyCode && event.keyCode <= KeyEvent.KEYCODE_9) {
+            val nextIndex = if (event.keyCode > tabsManager.last() + KeyEvent.KEYCODE_1 || event.keyCode == KeyEvent.KEYCODE_0) {
+                tabsManager.last()
+            } else {
+                event.keyCode - KeyEvent.KEYCODE_1
+            }
+            presenter?.tabChanged(nextIndex)
+            return true
+        }
+        return false
+    }
+
+    private fun handleUnmodifiedShortcut(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_SEARCH -> {
+                // Highlight search field
+                searchView?.requestFocus()
+                searchView?.selectAll()
+                return true
+            }
+            KeyEvent.KEYCODE_F5 -> {
+                tabsManager.currentTab?.reload()
+                return true
+            }
+        }
+        return false
     }
 
     // By using a manager, adds a bookmark and notifies third parties about that
@@ -1852,36 +1893,45 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
                 // reachable; Exit on the lock screen is the way out.
                 return
             }
-            val currentTab = tabsManager.currentTab
             if (binding.drawerLayout.isDrawerOpen(getTabDrawer())) {
                 binding.drawerLayout.closeDrawer(getTabDrawer())
-            } else if (binding.drawerLayout.isDrawerOpen(getBookmarkDrawer())) {
-                bookmarksView?.navigateBack()
-            } else {
-                if (currentTab != null) {
-                    logger.log(TAG, "onBackPressed")
-                    if (searchView?.hasFocus() == true) {
-                        currentTab.requestFocus()
-                    } else if (currentTab.canGoBack) {
-                        if (!currentTab.isShown) {
-                            onHideCustomView()
-                        } else {
-                            currentTab.goBack()
-                        }
-                    } else {
-                        if (tabViewController.isVideoFullscreen) {
-                            onHideCustomView()
-                        } else {
-                            presenter?.deleteTab(tabsManager.positionOf(currentTab), true)
-                        }
-                    }
-                } else {
-                    logger.log(TAG, "This shouldn't happen ever")
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
-                }
+                return
             }
+            if (binding.drawerLayout.isDrawerOpen(getBookmarkDrawer())) {
+                bookmarksView?.navigateBack()
+                return
+            }
+
+            val currentTab = tabsManager.currentTab
+            if (currentTab == null) {
+                logger.log(TAG, "This shouldn't happen ever")
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            } else {
+                handleTabBackPressed(currentTab)
+            }
+        }
+    }
+
+    private fun handleTabBackPressed(currentTab: Page) {
+        logger.log(TAG, "onBackPressed")
+        if (searchView?.hasFocus() == true) {
+            currentTab.requestFocus()
+            return
+        }
+        if (currentTab.canGoBack) {
+            if (!currentTab.isShown) {
+                onHideCustomView()
+            } else {
+                currentTab.goBack()
+            }
+            return
+        }
+        if (tabViewController.isVideoFullscreen) {
+            onHideCustomView()
+        } else {
+            presenter?.deleteTab(tabsManager.positionOf(currentTab), true)
         }
     }
 

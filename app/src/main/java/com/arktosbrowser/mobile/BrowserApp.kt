@@ -86,69 +86,7 @@ class BrowserApp : Application() {
                     .build())
         }
 
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-
-        Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
-            FileUtils.writeCrashToStorage(this, ex)
-            // Also drop a copy in the app-specific external dir so it
-            // can be retrieved without root (Files app / adb pull).
-            try {
-                val dir = java.io.File(getExternalFilesDir(null), "crash")
-                dir.mkdirs()
-                java.io.File(
-                    dir,
-                    ex.javaClass.simpleName + '_' + System.currentTimeMillis() + ".txt"
-                ).printWriter().use { w -> ex.printStackTrace(w) }
-            } catch (_: Throwable) {
-                // Crash reporting is best-effort and must never mask the original crash.
-            }
-
-            // DIAG — also drop a copy into the public Downloads dir via
-            // MediaStore so the report is retrievable on devices where
-            // Android/data is locked down and adb is unavailable.
-            try {
-                val trace = ex.javaClass.name + ": " + (ex.message ?: "") +
-                    "\n" + android.util.Log.getStackTraceString(ex)
-                val values = android.content.ContentValues().apply {
-                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "arkos-crash.log")
-                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
-                        android.os.Environment.DIRECTORY_DOWNLOADS)
-                }
-                contentResolver.insert(
-                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
-                )?.let { uri ->
-                    contentResolver.openOutputStream(uri, "wt")
-                        ?.use { it.write(trace.toByteArray()) }
-                }
-            } catch (_: Throwable) {
-                // Crash reporting is best-effort and must never mask the original crash.
-            }
-
-            // DIAG — surface the trace on screen in a :crash-process
-            // activity that outlives this process's teardown.
-            try {
-                startActivity(
-                    android.content.Intent(
-                        this,
-                        com.arktosbrowser.mobile.crash.CrashActivity::class.java
-                    )
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .putExtra(
-                            com.arktosbrowser.mobile.crash.CrashActivity.EXTRA_TRACE,
-                            android.util.Log.getStackTraceString(ex)
-                        )
-                )
-            } catch (_: Throwable) {
-                // Crash reporting is best-effort and must never mask the original crash.
-            }
-
-            if (defaultHandler != null) {
-                defaultHandler.uncaughtException(thread, ex)
-            } else {
-                exitProcess(2)
-            }
-        }
+        installCrashHandler(Thread.getDefaultUncaughtExceptionHandler())
 
         RxJavaPlugins.setErrorHandler { throwable: Throwable? ->
             if (BuildConfig.DEBUG && throwable != null) {
@@ -251,6 +189,80 @@ class BrowserApp : Application() {
         })
 
         DynamicColors.applyToActivitiesIfAvailable(this)
+    }
+
+    private fun installCrashHandler(defaultHandler: Thread.UncaughtExceptionHandler?) {
+        Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
+            FileUtils.writeCrashToStorage(this, ex)
+            writeRetrievableCrashCopy(ex)
+            writePublicCrashCopy(ex)
+            showCrashActivity(ex)
+
+            if (defaultHandler != null) {
+                defaultHandler.uncaughtException(thread, ex)
+            } else {
+                exitProcess(2)
+            }
+        }
+    }
+
+    private fun writeRetrievableCrashCopy(ex: Throwable) {
+        // Also drop a copy in the app-specific external dir so it
+        // can be retrieved without root (Files app / adb pull).
+        try {
+            val dir = java.io.File(getExternalFilesDir(null), "crash")
+            dir.mkdirs()
+            java.io.File(
+                dir,
+                ex.javaClass.simpleName + '_' + System.currentTimeMillis() + ".txt"
+            ).printWriter().use { w -> ex.printStackTrace(w) }
+        } catch (_: Throwable) {
+            // Crash reporting is best-effort and must never mask the original crash.
+        }
+    }
+
+    private fun writePublicCrashCopy(ex: Throwable) {
+        // DIAG — also drop a copy into the public Downloads dir via
+        // MediaStore so the report is retrievable on devices where
+        // Android/data is locked down and adb is unavailable.
+        try {
+            val trace = ex.javaClass.name + ": " + (ex.message ?: "") +
+                "\n" + android.util.Log.getStackTraceString(ex)
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "arkos-crash.log")
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS)
+            }
+            contentResolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+            )?.let { uri ->
+                contentResolver.openOutputStream(uri, "wt")
+                    ?.use { it.write(trace.toByteArray()) }
+            }
+        } catch (_: Throwable) {
+            // Crash reporting is best-effort and must never mask the original crash.
+        }
+    }
+
+    private fun showCrashActivity(ex: Throwable) {
+        // DIAG — surface the trace on screen in a :crash-process
+        // activity that outlives this process's teardown.
+        try {
+            startActivity(
+                android.content.Intent(
+                    this,
+                    com.arktosbrowser.mobile.crash.CrashActivity::class.java
+                )
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(
+                        com.arktosbrowser.mobile.crash.CrashActivity.EXTRA_TRACE,
+                        android.util.Log.getStackTraceString(ex)
+                    )
+            )
+        } catch (_: Throwable) {
+            // Crash reporting is best-effort and must never mask the original crash.
+        }
     }
 
     /**

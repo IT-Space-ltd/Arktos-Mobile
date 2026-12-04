@@ -412,47 +412,97 @@ class ArktosCookieWebClient(
     }
 
 
+
+    private fun maybePromptForUserscriptInstall(view: WebView, url: String) {
+        if(!url.contains(".user.js") || !view.isShown || !userPreferences.javaScriptEnabled) return
+        val builder = MaterialAlertDialogBuilder(activity)
+        builder.setTitle(activity.resources.getString(R.string.install_userscript))
+        builder.setMessage(activity.resources.getString(R.string.install_userscript_description))
+        builder.setPositiveButton(R.string.yes){ _, _ ->
+            view.evaluateJavascript("""(function() {
+            return document.body.innerText;
+            })()""".trimMargin()) {
+                val extensionSource = it.substring(1, it.length - 1)
+                installExtension(extensionSource)
+                if(uiController.getTabModel().allTabs.size > 1) {
+                    uiController.tabCloseClicked(uiController.getTabModel().positionOf(uiController.getTabModel().currentTab))
+                }
+            }
+        }
+        builder.setNegativeButton("No"){ _, _ ->
+        }
+        val dialog: androidx.appcompat.app.AlertDialog = builder.create()
+        dialog.show()
+    }
+
+    private fun migrateHomepageShortcutsIfNeeded(view: WebView, url: String) {
+        if(!url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")) return
+        view.evaluateJavascript("""(function() {
+        return localStorage.getItem("shouldUpdate");
+        })()""".trimMargin()) {
+            if(it.substring(1, it.length - 1) == "yes"){
+                migrateHomepageShortcutLinks(view)
+                Handler(Looper.getMainLooper()).postDelayed({
+                    uiController.newTabButtonClicked()
+                }, 100)
+            }
+        }
+    }
+
+    private fun migrateHomepageShortcutLinks(view: WebView) {
+        for (index in 1..4) {
+            view.evaluateJavascript("(function() { return localStorage.getItem(\"link" + index + "\"); })()") {
+                when (index) {
+                    1 -> userPreferences.link1 = it.substring(1, it.length - 1)
+                    2 -> userPreferences.link2 = it.substring(1, it.length - 1)
+                    3 -> userPreferences.link3 = it.substring(1, it.length - 1)
+                    4 -> userPreferences.link4 = it.substring(1, it.length - 1)
+                }
+                view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
+            }
+        }
+    }
+
     override fun onPageFinished(view: WebView, url: String) {
         arktosCookieView.onLoadStatusChanged?.invoke(LoadStatus.Succeeded)
-        if(url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")  || url.contains(BuildConfig.APPLICATION_ID + "/files/private.html")) {
-            val preferenceArray = arrayListOf(userPreferences.link1, userPreferences.link2, userPreferences.link3, userPreferences.link4)
-            for(i in 1..4){
-                view.evaluateJavascript("(function() {"
-                        + "window.link" + i + "var = " + org.json.JSONObject.quote(preferenceArray[i - 1]) + ";"
-                        + "})();", null)
-            }
-        }
-
-        if(url.contains(".user.js") && view.isShown && userPreferences.javaScriptEnabled){
-            val builder = MaterialAlertDialogBuilder(activity)
-            builder.setTitle(activity.resources.getString(R.string.install_userscript))
-            builder.setMessage(activity.resources.getString(R.string.install_userscript_description))
-            builder.setPositiveButton(R.string.yes){ _, _ ->
-                view.evaluateJavascript("""(function() {
-                return document.body.innerText;
-                })()""".trimMargin()) {
-                    val extensionSource = it.substring(1, it.length - 1)
-                    installExtension(extensionSource)
-                    if(uiController.getTabModel().allTabs.size > 1) {
-                        uiController.tabCloseClicked(uiController.getTabModel().positionOf(uiController.getTabModel().currentTab))
-                    }
-                }
-
-            }
-            builder.setNegativeButton("No"){ _, _ ->
-            }
-            val dialog: androidx.appcompat.app.AlertDialog = builder.create()
-            dialog.show()
-        }
+        injectHomepageShortcutPreferences(view, url)
+        maybePromptForUserscriptInstall(view, url)
 
         if (view.isShown) {
             uiController.updateUrl(url, false)
-
             uiController.setBackButtonEnabled(view.canGoBack())
             uiController.setForwardButtonEnabled(view.canGoForward())
             view.postInvalidate()
         }
 
+        applyViewportEnhancements(view)
+        updateFinishedTitle(view)
+        injectPageFinishAddons(view)
+
+        if (!arktosCookieView.isIncognito) {
+            webViewLoginBridge.install(view)
+        }
+
+        // The state decided at page-start can go stale when spurious
+        // navigations fire after the commit — settle it on the URL the
+        // page actually finished with.
+        settleSslState(url)
+    }
+
+    private fun injectHomepageShortcutPreferences(view: WebView, url: String) {
+        if(!url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html") &&
+            !url.contains(BuildConfig.APPLICATION_ID + "/files/private.html")) {
+            return
+        }
+        val preferenceArray = arrayListOf(userPreferences.link1, userPreferences.link2, userPreferences.link3, userPreferences.link4)
+        for(i in 1..4){
+            view.evaluateJavascript("(function() {"
+                    + "window.link" + i + "var = " + org.json.JSONObject.quote(preferenceArray[i - 1]) + ";"
+                    + "})();", null)
+        }
+    }
+
+    private fun applyViewportEnhancements(view: WebView) {
         if(userPreferences.forceZoom){
             // Same guard as WidenViewport.js — create the meta tag when the
             // page has none, instead of throwing on querySelector's null.
@@ -473,42 +523,28 @@ class ArktosCookieWebClient(
             )
             view.evaluateJavascript(textReflowJs.provideJs(activity), null)
         }
+    }
 
-
-
+    private fun updateFinishedTitle(view: WebView) {
         if (view.title == null || view.title.isNullOrEmpty()) {
             arktosCookieView.titleInfo.setTitle(activity.getString(R.string.untitled))
         } else {
             arktosCookieView.titleInfo.setTitle(view.title)
         }
+    }
+
+    private fun injectPageFinishAddons(view: WebView) {
         if (arktosCookieView.invertPage) {
             view.evaluateJavascript(invertPageJs.provideJs(activity), null)
         }
         if (userPreferences.darkWebAddonEnabled(activity) && !WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
             view.evaluateJavascript(darkMode.provideJs(activity), null)
         }
-
-        if (!arktosCookieView.isIncognito) {
-            webViewLoginBridge.install(view)
-        }
-
         if(userPreferences.cookieBlockEnabled){
             view.evaluateJavascript(cookieBlock.provideJs(activity), null)
         }
-
         if(userPreferences.noAmp){
             view.evaluateJavascript(noAMP.provideJs(activity), null)
-        }
-
-        // The state decided at page-start can go stale when spurious
-        // navigations fire after the commit — settle it on the URL the
-        // page actually finished with.
-        if (url.startsWith("http")) {
-            sslState = if (!badsslList.contains(url)) {
-                if (URLUtil.isHttpsUrl(url)) SslState.Valid else SslState.None
-            } else {
-                SslState.Invalid(badsslErrors[badsslList.indexOf(url)])
-            }
         }
     }
 
@@ -550,6 +586,15 @@ class ArktosCookieWebClient(
                 })
         }
         super.onPageCommitVisible(view, url)
+    }
+
+    private fun settleSslState(url: String) {
+        if (!url.startsWith("http")) return
+        sslState = if (!badsslList.contains(url)) {
+            if (URLUtil.isHttpsUrl(url)) SslState.Valid else SslState.None
+        } else {
+            SslState.Invalid(badsslErrors[badsslList.indexOf(url)])
+        }
     }
 
     private fun legacyScriptRunsOn(entry: JavaScriptEntry, pageUrl: String): Boolean =
@@ -594,6 +639,40 @@ class ArktosCookieWebClient(
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        resetPageStartState(view, url)
+        if (enforceSafeSearch(view, url)) {
+            return
+        }
+        updateDownloadButtonVisibility(url)
+        preparePageSettings(view, url)
+        applyNoAmpAtPageStart(view, url)
+        if (!applyHttpsPolicy(view, url)) {
+            return
+        }
+
+        migrateHomepageShortcutsIfNeeded(view, url)
+        if(url.contains("https://homepage")){
+            uiController.newTabButtonClicked()
+            uiController.tabCloseClicked(0)
+        }
+
+        clearRetriedSslError(url)
+        // Only set the SSL state if there isn't an error for the current URL.
+        // javascript:/about:/data: navigations (e.g. the force-zoom injection
+        // below) never touch it — they used to flip an https page to "not
+        // secure" until the next reload.
+        settleSslState(url)
+
+        arktosCookieView.titleInfo.setFavicon(null)
+        if (arktosCookieView.isShown) {
+            uiController.updateUrl(url, true)
+            uiController.showActionBar()
+            uiController.showActionBar()
+        }
+        uiController.tabChanged(arktosCookieView)
+    }
+
+    private fun resetPageStartState(view: WebView, url: String) {
         userScriptEngine.refreshIfStale(view)
         sslWarningDialog?.cancel()
         sslWarningDialog = null
@@ -610,24 +689,32 @@ class ArktosCookieWebClient(
 
         arktosCookieView.onLoadStatusChanged?.invoke(LoadStatus.Started)
         arktosCookieView.onUrlChanged?.invoke(url)
+    }
 
+    private fun enforceSafeSearch(view: WebView, url: String): Boolean {
         // Forced SafeSearch backstop (upstream #327): any navigation that
         // reached a search engine without the strict parameter — redirects
         // or script navigations that bypassed shouldOverrideUrlLoading —
         // is reloaded with it, like the HTTPS upgrade below.
         val safeUrl = SafeSearch.enforcedUrl(url, userPreferences.safeSearchForced)
-        if (safeUrl != url) {
-            view.loadUrl(safeUrl)
-            return
+        if (safeUrl == url) {
+            return false
         }
+        view.loadUrl(safeUrl)
+        return true
+    }
 
-        if(isPackageInstalled(activity.resources.getString(R.string.ytdl_package_name), activity.packageManager) && stringContainsItemFromList(url, knownUndetectedVideoUrls)){
-            activity.findViewById<FrameLayout>(R.id.download_button).visibility = View.VISIBLE
+    private fun updateDownloadButtonVisibility(url: String) {
+        val visibility = if(isPackageInstalled(activity.resources.getString(R.string.ytdl_package_name), activity.packageManager) &&
+            stringContainsItemFromList(url, knownUndetectedVideoUrls)){
+            View.VISIBLE
+        } else{
+            View.GONE
         }
-        else{
-            activity.findViewById<FrameLayout>(R.id.download_button).visibility = View.GONE
-        }
+        activity.findViewById<FrameLayout>(R.id.download_button).visibility = visibility
+    }
 
+    private fun preparePageSettings(view: WebView, url: String) {
         blockedCountThisPage = 0
         arktosCookieView.resetReflowBaseline()
         if (!url.isGeneratedPageUrl()) {
@@ -638,14 +725,19 @@ class ArktosCookieWebClient(
         // effective value for the loading origin at each page start so a
         // per-site block sticks for the current origin only (#305).
         CookieManager.getInstance().setAcceptCookie(siteSettings.cookiesEnabled(url))
+    }
 
-        if(userPreferences.noAmp){
-            view.evaluateJavascript(noAMP.provideJs(activity), null)
-            if(url.contains("&ampcf=1")){
-                view.evaluateJavascript("window.location.replace(" + org.json.JSONObject.quote(url.replace("&ampcf=1", "")) + ");", null)
-            }
+    private fun applyNoAmpAtPageStart(view: WebView, url: String) {
+        if(!userPreferences.noAmp){
+            return
         }
+        view.evaluateJavascript(noAMP.provideJs(activity), null)
+        if(url.contains("&ampcf=1")){
+            view.evaluateJavascript("window.location.replace(" + org.json.JSONObject.quote(url.replace("&ampcf=1", "")) + ");", null)
+        }
+    }
 
+    private fun applyHttpsPolicy(view: WebView, url: String): Boolean {
         if (userPreferences.forceHTTPSenabled && url.startsWith("http://")
                 && HttpsOnlyGate.hostOf(url) !in cleartextAllowedHosts) {
             // SEC04 — strict HTTPS-only mode warns instead of silently
@@ -660,84 +752,30 @@ class ArktosCookieWebClient(
                 // even on sites where scripting is off.
                 view.settings.javaScriptEnabled = true
             }
-        } else if (userPreferences.preferHTTPSenabled && url.startsWith("http://")) {
-            val host = HttpsOnlyGate.hostOf(url)
-            if (host !in httpsUpgradedHosts) {
-                //Upgrade to HTTPS once per host; if the site has no HTTPS the
-                //page fails to load and the user retries the original URL,
-                //which then falls through without re-upgrading (no ping-pong).
-                httpsUpgradedHosts += host
-                view.loadUrl(HttpsOnlyGate.upgradedUrl(url))
-                return
-            }
+            return true
         }
+        if (!userPreferences.preferHTTPSenabled || !url.startsWith("http://")) {
+            return true
+        }
+        val host = HttpsOnlyGate.hostOf(url)
+        if (host in httpsUpgradedHosts) {
+            return true
+        }
+        //Upgrade to HTTPS once per host; if the site has no HTTPS the
+        //page fails to load and the user retries the original URL,
+        //which then falls through without re-upgrading (no ping-pong).
+        httpsUpgradedHosts += host
+        view.loadUrl(HttpsOnlyGate.upgradedUrl(url))
+        return false
+    }
 
-            if(url.contains(BuildConfig.APPLICATION_ID + "/files/homepage.html")){
-                view.evaluateJavascript("""(function() {
-                return localStorage.getItem("shouldUpdate");
-                })()""".trimMargin()) {
-                    if(it.substring(1, it.length - 1) == "yes"){
-                        view.evaluateJavascript("""(function() {
-                                return localStorage.getItem("link1");
-                                })()""".trimMargin()) {
-                            userPreferences.link1 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
-                        }
-                        view.evaluateJavascript("""(function() {
-                            return localStorage.getItem("link2");
-                            })()""".trimMargin()) {
-                            userPreferences.link2 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
-                        }
-                        view.evaluateJavascript("""(function() {
-                            return localStorage.getItem("link3");
-                            })()""".trimMargin()) {
-                            userPreferences.link3 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
-                        }
-                        view.evaluateJavascript("""(function() {
-                            return localStorage.getItem("link4");
-                            })()""".trimMargin()) {
-                            userPreferences.link4 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
-                        }
-                        Handler(Looper.getMainLooper()).postDelayed({
-                            uiController.newTabButtonClicked()
-                        }, 100)
-                    }
-                }
-        }
-        if(url.contains("https://homepage")){
-            uiController.newTabButtonClicked()
-            uiController.tabCloseClicked(0)
-        }
-
+    private fun clearRetriedSslError(url: String) {
         // A cert that failed on a previous visit gets a fresh chance —
         // a still-failing chain re-adds itself via onReceivedSslError.
         badsslList.indexOf(url).takeIf { it >= 0 }?.let { idx ->
             badsslList.removeAt(idx)
             badsslErrors.removeAt(idx)
         }
-
-        // Only set the SSL state if there isn't an error for the current URL.
-        // javascript:/about:/data: navigations (e.g. the force-zoom injection
-        // below) never touch it — they used to flip an https page to "not
-        // secure" until the next reload.
-        if (url.startsWith("http")) {
-            sslState = if (!badsslList.contains(url)) {
-                if (URLUtil.isHttpsUrl(url)) SslState.Valid else SslState.None
-            } else {
-                SslState.Invalid(badsslErrors[badsslList.indexOf(url)])
-            }
-        }
-
-        arktosCookieView.titleInfo.setFavicon(null)
-        if (arktosCookieView.isShown) {
-            uiController.updateUrl(url, true)
-            uiController.showActionBar()
-            uiController.showActionBar()
-        }
-        uiController.tabChanged(arktosCookieView)
     }
 
     override fun onReceivedHttpAuthRequest(
@@ -901,6 +939,54 @@ class ArktosCookieWebClient(
         shouldOverrideLoading(view, url, false) || super.shouldOverrideUrlLoading(view, url)
 
     private fun shouldOverrideLoading(view: WebView, url: String, referrerEligible: Boolean): Boolean {
+        handleEarlyNavigation(view, url)?.let { return it }
+
+        val headers = arktosCookieView.requestHeaders
+
+        handleRewriteOrWarning(view, url, headers)?.let { return it }
+
+        if (arktosCookieView.isIncognito || userPreferences.blockIntent && !isMailOrIntent(url, view)) {
+
+            // If we are in incognito, immediately load, we don't want the url to leave the app
+            return continueLoadingUrl(view, url, headers, referrerEligible)
+        }
+        if (URLUtil.isAboutUrl(url)) {
+            // If this is an about page, immediately load, we don't need to leave the app
+            return continueLoadingUrl(view, url, headers, referrerEligible)
+        }
+
+        return if (isMailOrIntent(url, view) || intentUtils.startActivityForUrl(arktosCookieView, url)) {
+            // If it was a mailto: link, or an intent, or could be launched elsewhere, do that
+            true
+        } else {
+            // If none of the special conditions was met, continue with loading the url
+            continueLoadingUrl(view, url, headers, referrerEligible)
+        }
+
+    }
+
+    private fun handleRewriteOrWarning(view: WebView, url: String, headers: Map<String, String>): Boolean? {
+        // Forced SafeSearch (parental controls, upstream #327): a link,
+        // redirect or script navigation to a search engine that dropped
+        // the strict parameter is re-issued with it restored.
+        val safeUrl = SafeSearch.enforcedUrl(url, userPreferences.safeSearchForced)
+        if (safeUrl != url) {
+            if (headers.isEmpty()) view.loadUrl(safeUrl) else view.loadUrl(safeUrl, headers)
+            return true
+        }
+
+        // SEC04 — in strict mode a cleartext navigation is stopped here
+        // and answered with the warning page: form POSTs and some script
+        // navigations never reach shouldInterceptRequest.
+        if (HttpsOnlyGate.isCleartextNavigation(url, userPreferences.forceHTTPSenabled, cleartextAllowedHosts)) {
+            showHttpsOnlyWarning(view, url)
+            return true
+        }
+        return null
+    }
+
+    /** Returns true when a scheme/security/application gate has consumed the navigation. */
+    private fun handleEarlyNavigation(view: WebView, url: String): Boolean? {
         // SEC04 — "Proceed anyway" on the HTTPS-only interstitial rides
         // this marker so cleartext consent is explicit. Honoring it only
         // while its warning is displayed (httpsInterstitialUrl) keeps
@@ -929,44 +1015,7 @@ class ArktosCookieWebClient(
             // User has been notified
             return true
         }
-
-        val headers = arktosCookieView.requestHeaders
-
-        // Forced SafeSearch (parental controls, upstream #327): a link,
-        // redirect or script navigation to a search engine that dropped
-        // the strict parameter is re-issued with it restored.
-        val safeUrl = SafeSearch.enforcedUrl(url, userPreferences.safeSearchForced)
-        if (safeUrl != url) {
-            if (headers.isEmpty()) view.loadUrl(safeUrl) else view.loadUrl(safeUrl, headers)
-            return true
-        }
-
-        // SEC04 — in strict mode a cleartext navigation is stopped here
-        // and answered with the warning page: form POSTs and some script
-        // navigations never reach shouldInterceptRequest.
-        if (HttpsOnlyGate.isCleartextNavigation(url, userPreferences.forceHTTPSenabled, cleartextAllowedHosts)) {
-            showHttpsOnlyWarning(view, url)
-            return true
-        }
-
-        if (arktosCookieView.isIncognito || userPreferences.blockIntent && !isMailOrIntent(url, view)) {
-
-            // If we are in incognito, immediately load, we don't want the url to leave the app
-            return continueLoadingUrl(view, url, headers, referrerEligible)
-        }
-        if (URLUtil.isAboutUrl(url)) {
-            // If this is an about page, immediately load, we don't need to leave the app
-            return continueLoadingUrl(view, url, headers, referrerEligible)
-        }
-
-        return if (isMailOrIntent(url, view) || intentUtils.startActivityForUrl(arktosCookieView, url)) {
-            // If it was a mailto: link, or an intent, or could be launched elsewhere, do that
-            true
-        } else {
-            // If none of the special conditions was met, continue with loading the url
-            continueLoadingUrl(view, url, headers, referrerEligible)
-        }
-
+        return null
     }
 
     private fun continueLoadingUrl(webView: WebView, url: String, headers: Map<String, String>, referrerEligible: Boolean): Boolean {
@@ -1006,69 +1055,77 @@ class ArktosCookieWebClient(
         }
     }
 
-    private fun isMailOrIntent(url: String, view: WebView): Boolean {
-        if (url.startsWith("mailto:")) {
-            val mailTo = MailTo.parse(url)
-            val i = Utils.newEmailIntent(mailTo.to, mailTo.subject, mailTo.body, mailTo.cc)
-            activity.startActivity(i)
-            view.reload()
-            return true
-        }
-        else if (url.startsWith("tel:")){
-            val intent = Intent(Intent.ACTION_DIAL)
-            intent.data = Uri.parse(url)
+    private fun isMailOrIntent(url: String, view: WebView): Boolean = when {
+        url.startsWith("mailto:") -> openMailto(url, view)
+        url.startsWith("tel:") -> openTel(url)
+        url.startsWith("intent://") -> openIntentUrl(url)
+        url.startsWith("gh4b://") || url.contains("://oauth") -> openOAuthUrl(url)
+        URLUtil.isFileUrl(url) && !url.isSpecialUrl() -> openLocalFile(url)
+        else -> false
+    }
+
+    private fun openMailto(url: String, view: WebView): Boolean {
+        val mailTo = MailTo.parse(url)
+        val i = Utils.newEmailIntent(mailTo.to, mailTo.subject, mailTo.body, mailTo.cc)
+        activity.startActivity(i)
+        view.reload()
+        return true
+    }
+
+    private fun openTel(url: String): Boolean {
+        val intent = Intent(Intent.ACTION_DIAL)
+        intent.data = Uri.parse(url)
+        activity.startActivity(intent)
+        return true
+    }
+
+    private fun openIntentUrl(url: String): Boolean {
+        // Route through IntentUtils so resolution prefers installed
+        // handlers: the pinned app first, then any other installed app
+        // that handles the link, then browser_fallback_url, then the
+        // store (upstream #316).
+        return intentUtils.startActivityForUrl(arktosCookieView, url)
+    }
+
+    private fun openOAuthUrl(url: String): Boolean {
+        val intent = try {
+            Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+        } catch (ignored: URISyntaxException) {
+            null
+        } ?: return false
+
+        intent.addCategory(Intent.CATEGORY_BROWSABLE)
+        intent.component = null
+        intent.selector = null
+        try {
             activity.startActivity(intent)
-            return true
+        } catch (e: ActivityNotFoundException) {
+            logger.log(TAG, "ActivityNotFoundException")
         }
-        else if (url.startsWith("intent://")) {
-            // Route through IntentUtils so resolution prefers installed
-            // handlers: the pinned app first, then any other installed app
-            // that handles the link, then browser_fallback_url, then the
-            // store (upstream #316).
-            return intentUtils.startActivityForUrl(arktosCookieView, url)
-        }
-        else if (url.startsWith("gh4b://") || url.contains("://oauth")) {
-            val intent = try {
-                Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
-            } catch (ignored: URISyntaxException) {
-                null
+        return true
+    }
+
+    private fun openLocalFile(url: String): Boolean {
+        val file = File(url.replace(FILE, ""))
+
+        if (file.exists()) {
+            val newMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ArktosCore.fileExtension(file.toString()))
+
+            val intent = Intent(Intent.ACTION_VIEW)
+            intent.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            val contentUri = FileProvider.getUriForFile(activity, BuildConfig.APPLICATION_ID + ".fileprovider", file)
+            intent.setDataAndType(contentUri, newMimeType)
+
+            try {
+                activity.startActivity(intent)
+            } catch (e: Exception) {
+                println("ArktosCookieWebClient: cannot open downloaded file")
             }
 
-            if (intent != null) {
-                intent.addCategory(Intent.CATEGORY_BROWSABLE)
-                intent.component = null
-                intent.selector = null
-                try {
-                    activity.startActivity(intent)
-                } catch (e: ActivityNotFoundException) {
-                    logger.log(TAG, "ActivityNotFoundException")
-                }
-
-                return true
-            }
-        } else if (URLUtil.isFileUrl(url) && !url.isSpecialUrl()) {
-            val file = File(url.replace(FILE, ""))
-
-            if (file.exists()) {
-                val newMimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ArktosCore.fileExtension(file.toString()))
-
-                val intent = Intent(Intent.ACTION_VIEW)
-                intent.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                val contentUri = FileProvider.getUriForFile(activity, BuildConfig.APPLICATION_ID + ".fileprovider", file)
-                intent.setDataAndType(contentUri, newMimeType)
-
-                try {
-                    activity.startActivity(intent)
-                } catch (e: Exception) {
-                    println("ArktosCookieWebClient: cannot open downloaded file")
-                }
-
-            } else {
-                activity.snackbar(R.string.message_open_download_fail)
-            }
-            return true
+        } else {
+            activity.snackbar(R.string.message_open_download_fail)
         }
-        return false
+        return true
     }
 
     private fun getAllSslErrorMessageCodes(error: SslError): List<Int> {

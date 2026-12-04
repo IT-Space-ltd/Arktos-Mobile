@@ -234,56 +234,12 @@ class GeckoEngine(
      * content focus.
      */
     internal fun acquireView(page: GeckoPage): GeckoView {
-        sharedView?.let { existing ->
-            if (existing.context !== page.activity) {
-                // The view was built on an Activity that has since
-                // been destroyed (rotation, restart) — holding it
-                // leaks that Activity and paints on a dead surface.
-                boundPage?.view = null
-                boundPage = null
-                existing.releaseSession()
-                sharedView = null
-            }
-        }
+        discardStaleSharedView(page)
         val gv = sharedView
             ?: ArktosGeckoView(page.activity).also { sharedView = it }
         val switching = boundPage !== page
-        if (switching) {
-            boundPage?.let {
-                it.view = null
-                if (it.session.isOpen) it.session.setFocused(false)
-            }
-        }
-        // Session health runs on every acquire, not only page swaps:
-        // a session that was closed while this page still owned the
-        // view (content-process kill during a detach, a missed
-        // recovery) must be reopened and re-bound here — a closed
-        // session left bound paints a dead surface and silently eats
-        // navigation (goBack & co no-op on it).
-        var coldStart = false
-        if (gv.session !== page.session || !page.session.isOpen) {
-            gv.releaseSession()
-            // A session that died (crash/kill) must be re-opened
-            // before binding — setSession() on a closed session
-            // silently leaves the surface unbound.
-            coldStart = !page.session.isOpen
-            if (coldStart) page.session.open(runtime)
-            // Activate before the display binds — a session bound
-            // while inactive can leave the surface unpainted
-            // (black) until its next invalidation, the same reason
-            // mozilla-components runs markActive() ahead of
-            // render().
-            page.session.setActive(true)
-            gv.setSession(page.session)
-            // Cover only on a cold/recovery bind — a live session's
-            // rebind repaints immediately, and holding the cover
-            // until its next composite made every switch look like
-            // a slow page load. mozilla-components uses the cover
-            // for theme changes, never per-swap.
-            if (coldStart) {
-                gv.coverUntilFirstPaint(backgroundColor(page.activity))
-            }
-        }
+        if (switching) unfocusPreviousPage()
+        val coldStart = bindSession(gv, page)
         gv.pendingSession = page.session
         // AUTOF01 — the Android autofill delegate is enabled by
         // default (GeckoView wires AndroidAutofillDelegate into
@@ -317,6 +273,58 @@ class GeckoEngine(
         }
         page.view = gv
         return gv
+    }
+
+    private fun discardStaleSharedView(page: GeckoPage) {
+        val existing = sharedView ?: return
+        if (existing.context === page.activity) return
+        // The view was built on an Activity that has since
+        // been destroyed (rotation, restart) — holding it
+        // leaks that Activity and paints on a dead surface.
+        boundPage?.view = null
+        boundPage = null
+        existing.releaseSession()
+        sharedView = null
+    }
+
+    private fun unfocusPreviousPage() {
+        boundPage?.let {
+            it.view = null
+            if (it.session.isOpen) it.session.setFocused(false)
+        }
+    }
+
+    /** Bind [page]'s session to [gv], reopening it first when necessary; returns whether it was cold. */
+    private fun bindSession(gv: ArktosGeckoView, page: GeckoPage): Boolean {
+        // Session health runs on every acquire, not only page swaps:
+        // a session that was closed while this page still owned the
+        // view (content-process kill during a detach, a missed
+        // recovery) must be reopened and re-bound here — a closed
+        // session left bound paints a dead surface and silently eats
+        // navigation (goBack & co no-op on it).
+        if (gv.session === page.session && page.session.isOpen) return false
+        gv.releaseSession()
+        // A session that died (crash/kill) must be re-opened
+        // before binding — setSession() on a closed session
+        // silently leaves the surface unbound.
+        val coldStart = !page.session.isOpen
+        if (coldStart) page.session.open(runtime)
+        // Activate before the display binds — a session bound
+        // while inactive can leave the surface unpainted
+        // (black) until its next invalidation, the same reason
+        // mozilla-components runs markActive() ahead of
+        // render().
+        page.session.setActive(true)
+        gv.setSession(page.session)
+        // Cover only on a cold/recovery bind — a live session's
+        // rebind repaints immediately, and holding the cover
+        // until its next composite made every switch look like
+        // a slow page load. mozilla-components uses the cover
+        // for theme changes, never per-swap.
+        if (coldStart) {
+            gv.coverUntilFirstPaint(backgroundColor(page.activity))
+        }
+        return coldStart
     }
 
     private fun backgroundColor(context: Context): Int {

@@ -70,39 +70,7 @@ class HomePageFactory @Inject constructor(
                         id("image_url").remove()
                     }
 
-                    // Shortcuts
-                    if(userPreferences.showShortcuts){
-                        val shortcuts = arrayListOf(userPreferences.link1, userPreferences.link2, userPreferences.link3, userPreferences.link4)
-
-                        id("edit_shortcuts"){ text(resources.getString(R.string.edit_shortcuts)) }
-                        id("apply"){ text(resources.getString(R.string.apply)) }
-                        id("link1click"){ attr("href", shortcuts[0])}
-                        id("link2click"){ attr("href", shortcuts[1])}
-                        id("link3click"){ attr("href", shortcuts[2])}
-                        id("link4click"){ attr("href", shortcuts[3])}
-
-                        shortcuts.forEachIndexed { index, element ->
-                            if(!isValidUrl(element)){
-                                val icon = createIconByName('?')
-                                val encoded = bitmapToBase64(icon)
-
-                                id("link" + (index + 1)){ attr("src",
-                                        "data:image/png;base64,$encoded"
-                                )}
-
-                                return@forEachIndexed
-                            }
-
-                            val url = URI(element.replaceFirst("www.", ""))
-                            val encoded = bitmapToBase64(createIconByName(url.host.first().uppercaseChar()))
-                            val src = shortcutIcons.resolve(element) ?: "data:image/png;base64,$encoded"
-                            id("link" + (index + 1)){ attr("src", src)}
-
-                        }
-                    }
-                    else{
-                        id("shortcuts"){ attr("style", "display: none;")}
-                    }
+                    populateShortcuts()
 
                 }
 
@@ -122,6 +90,41 @@ class HomePageFactory @Inject constructor(
     /**
      * Create the home page file.
      */
+    private fun org.jsoup.nodes.Element.populateShortcuts() {
+        if(userPreferences.showShortcuts){
+            val shortcuts = arrayListOf(userPreferences.link1, userPreferences.link2, userPreferences.link3, userPreferences.link4)
+
+            id("edit_shortcuts"){ text(resources.getString(R.string.edit_shortcuts)) }
+            id("apply"){ text(resources.getString(R.string.apply)) }
+            id("link1click"){ attr("href", shortcuts[0])}
+            id("link2click"){ attr("href", shortcuts[1])}
+            id("link3click"){ attr("href", shortcuts[2])}
+            id("link4click"){ attr("href", shortcuts[3])}
+
+            shortcuts.forEachIndexed { index, element ->
+                if(!isValidUrl(element)){
+                    val icon = createIconByName('?')
+                    val encoded = bitmapToBase64(icon)
+
+                    id("link" + (index + 1)){ attr("src",
+                            "data:image/png;base64,$encoded"
+                    )}
+
+                    return@forEachIndexed
+                }
+
+                val url = URI(element.replaceFirst("www.", ""))
+                val encoded = bitmapToBase64(createIconByName(url.host.first().uppercaseChar()))
+                val src = shortcutIcons.resolve(element) ?: "data:image/png;base64,$encoded"
+                id("link" + (index + 1)){ attr("src", src)}
+
+            }
+        }
+        else{
+            id("shortcuts"){ attr("style", "display: none;")}
+        }
+    }
+
     fun createHomePage() = File(application.filesDir, FILENAME)
 
     fun createIconByName(name: Char): Bitmap{

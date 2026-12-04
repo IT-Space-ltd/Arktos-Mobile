@@ -92,16 +92,7 @@ class SyncSettingsFragment : AbstractSettingsFragment() {
 
         findPreference<androidx.preference.Preference>("pref_sync_pair")
             ?.setOnPreferenceClickListener {
-                // The transport stays lazy until needed — an invite
-                // mints the endpoint a peer dials, so it must be up.
-                // Bring-up blocks through Tor bootstrap — off the UI.
-                io.execute {
-                    runCatching {
-                        syncRepo.ensureTransport(dataRoot, context)
-                        val payload = ArktosCore.syncInviteBegin(dataRoot, "default")
-                        handler.post { if (isAdded) showInvite(payload) }
-                    }.onFailure { e -> handler.post { toastError(e) } }
-                }
+                beginPairInvite()
                 true
             }
 
@@ -166,18 +157,33 @@ class SyncSettingsFragment : AbstractSettingsFragment() {
         // A pair ceremony outlives this screen — resume polling any
         // in-flight session so the fingerprint dialog isn't orphaned
         // by a back-out-and-in.
+        io.execute { resumeLivePairSessions() }
+    }
+
+    private fun beginPairInvite() {
+        // The transport stays lazy until needed — an invite
+        // mints the endpoint a peer dials, so it must be up.
+        // Bring-up blocks through Tor bootstrap — off the UI.
         io.execute {
             runCatching {
-                val sessions = JSONObject(ArktosCore.syncPairPoll(dataRoot, 0u))
-                    .optJSONArray("sessions") ?: return@runCatching
-                val live = setOf("waiting", "handshaking", "fingerprint", "committing")
-                for (i in 0 until sessions.length()) {
-                    val s = sessions.getJSONObject(i)
-                    val id = s.optLong("pair_id", -1)
-                    if (id >= 0 && s.optString("state") in live) {
-                        val uid = id.toULong()
-                        handler.post { if (isAdded) pollPair(uid) }
-                    }
+                syncRepo.ensureTransport(dataRoot, context)
+                val payload = ArktosCore.syncInviteBegin(dataRoot, "default")
+                handler.post { if (isAdded) showInvite(payload) }
+            }.onFailure { e -> handler.post { toastError(e) } }
+        }
+    }
+
+    private fun resumeLivePairSessions() {
+        runCatching {
+            val sessions = JSONObject(ArktosCore.syncPairPoll(dataRoot, 0u))
+                .optJSONArray("sessions") ?: return@runCatching
+            val live = setOf("waiting", "handshaking", "fingerprint", "committing")
+            for (i in 0 until sessions.length()) {
+                val s = sessions.getJSONObject(i)
+                val id = s.optLong("pair_id", -1)
+                if (id >= 0 && s.optString("state") in live) {
+                    val uid = id.toULong()
+                    handler.post { if (isAdded) pollPair(uid) }
                 }
             }
         }
@@ -326,41 +332,45 @@ class SyncSettingsFragment : AbstractSettingsFragment() {
                 }.getOrNull()
                 handler.post {
                     if (!isAdded) return@post
-                    if (st == null) {
-                        pollPair(pairId, attempts + 1)
-                        return@post
-                    }
-                    // status_json emits "state" (waiting/handshaking/
-                    // fingerprint/committing/done/failed/cancelled)
-                    // and fingerprint as {"words":[],"emoji":[]}.
-                    val phase = st.optString("state", st.optString("phase", ""))
-                    val fp = fingerprintText(st)
-                    val err = st.optString("error", "")
-                    context?.applicationContext?.let {
-                        com.arktosbrowser.mobile.crash.Diag.sync(it,
-                            "poll.$attempts state=$phase fp=${fp.isNotEmpty()} err=$err")
-                    }
-                    when {
-                        fp.isNotEmpty() || phase == "fingerprint" -> {
-                            joinStatus("Confirm the fingerprint on both devices", true)
-                            showFingerprintConfirm(pairId, fp.ifEmpty { "—" })
-                        }
-                        phase == "done" -> {
-                            joinStatus(getString(R.string.sync_pair_done), false)
-                            Toast.makeText(requireContext(), R.string.sync_pair_done, Toast.LENGTH_LONG).show()
-                            findPreference<androidx.preference.Preference>("pref_sync_device_list")
-                                ?.summary = membersSummary()
-                        }
-                        phase == "failed" || phase == "cancelled" || phase == "gone" -> {
-                            val msg = "Pairing $phase${if (err.isNotEmpty()) ": $err" else ""}"
-                            joinStatus(msg, false)
-                            Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
-                        }
-                        else -> pollPair(pairId, attempts + 1)
-                    }
+                    handlePairPollResult(pairId, attempts, st)
                 }
             }
         }, if (attempts == 0) 0 else 3000)
+    }
+
+    private fun handlePairPollResult(pairId: ULong, attempts: Int, st: JSONObject?) {
+        if (st == null) {
+            pollPair(pairId, attempts + 1)
+            return
+        }
+        // status_json emits "state" (waiting/handshaking/
+        // fingerprint/committing/done/failed/cancelled)
+        // and fingerprint as {"words":[],"emoji":[]}.
+        val phase = st.optString("state", st.optString("phase", ""))
+        val fp = fingerprintText(st)
+        val err = st.optString("error", "")
+        context?.applicationContext?.let {
+            com.arktosbrowser.mobile.crash.Diag.sync(it,
+                "poll.$attempts state=$phase fp=${fp.isNotEmpty()} err=$err")
+        }
+        when {
+            fp.isNotEmpty() || phase == "fingerprint" -> {
+                joinStatus("Confirm the fingerprint on both devices", true)
+                showFingerprintConfirm(pairId, fp.ifEmpty { "—" })
+            }
+            phase == "done" -> {
+                joinStatus(getString(R.string.sync_pair_done), false)
+                Toast.makeText(requireContext(), R.string.sync_pair_done, Toast.LENGTH_LONG).show()
+                findPreference<androidx.preference.Preference>("pref_sync_device_list")
+                    ?.summary = membersSummary()
+            }
+            phase == "failed" || phase == "cancelled" || phase == "gone" -> {
+                val msg = "Pairing $phase${if (err.isNotEmpty()) ": $err" else ""}"
+                joinStatus(msg, false)
+                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
+            }
+            else -> pollPair(pairId, attempts + 1)
+        }
     }
 
     /** The fingerprint check — the human-verification lane of the handshake. */
@@ -493,29 +503,7 @@ class SyncSettingsFragment : AbstractSettingsFragment() {
     private fun showRemoteTabs() {
         // label → url pairs; device headers carry no url and are
         // inert in the picker.
-        val rows = try {
-            val doc = JSONObject(ArktosCore.syncTabPeers(dataRoot, "default"))
-            val peers = doc.optJSONArray("peers") ?: org.json.JSONArray()
-            buildList<Pair<String, String?>> {
-                for (i in 0 until peers.length()) {
-                    val p = peers.getJSONObject(i)
-                    add("— ${p.optString("device_id", "?")} —" to null)
-                    val windows = p.optJSONArray("windows") ?: continue
-                    for (w in 0 until windows.length()) {
-                        val tabs = windows.getJSONObject(w).optJSONArray("tabs") ?: continue
-                        for (t in 0 until tabs.length()) {
-                            val tab = tabs.getJSONObject(t)
-                            val title = tab.optString("title", "")
-                            val url = tab.optString("url", "")
-                            if (url.isNotEmpty()) {
-                                val label = if (title.isNotEmpty()) "$title\n$url" else url
-                                add(label to url)
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) { emptyList() }
+        val rows = remoteTabRows()
 
         if (rows.isEmpty()) {
             MaterialAlertDialogBuilder(requireContext())
@@ -536,6 +524,39 @@ class SyncSettingsFragment : AbstractSettingsFragment() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun remoteTabRows(): List<Pair<String, String?>> = try {
+        val doc = JSONObject(ArktosCore.syncTabPeers(dataRoot, "default"))
+        val peers = doc.optJSONArray("peers") ?: org.json.JSONArray()
+        buildList<Pair<String, String?>> {
+            for (i in 0 until peers.length()) {
+                addAll(remotePeerRows(peers.getJSONObject(i)))
+            }
+        }
+    } catch (e: Exception) { emptyList() }
+
+    private fun remotePeerRows(peer: JSONObject): List<Pair<String, String?>> = buildList {
+        add("— ${peer.optString("device_id", "?")} —" to null)
+        val windows = peer.optJSONArray("windows") ?: return@buildList
+        for (w in 0 until windows.length()) {
+            addAll(remoteWindowRows(windows.getJSONObject(w)))
+        }
+    }
+
+    private fun remoteWindowRows(window: JSONObject): List<Pair<String, String?>> = buildList {
+        val tabs = window.optJSONArray("tabs") ?: return@buildList
+        for (t in 0 until tabs.length()) {
+            remoteTabRow(tabs.getJSONObject(t))?.let(::add)
+        }
+    }
+
+    private fun remoteTabRow(tab: JSONObject): Pair<String, String?>? {
+        val title = tab.optString("title", "")
+        val url = tab.optString("url", "")
+        if (url.isEmpty()) return null
+        val label = if (title.isNotEmpty()) "$title\n$url" else url
+        return label to url
     }
 
     private fun toastResult(json: String) {

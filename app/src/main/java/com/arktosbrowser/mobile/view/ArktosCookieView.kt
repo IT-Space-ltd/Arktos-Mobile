@@ -387,7 +387,36 @@ class ArktosCookieView(
         val settings = webView?.settings ?: return
 
         arktosCookieWebClient.updatePreferences()
+        applyPrivacyHeaders()
 
+        settings.defaultTextEncodingName = userPreferences.textEncoding
+        setColorMode(userPreferences.renderingMode)
+        settings.setGeolocationEnabled(userPreferences.locationEnabled && !isIncognito)
+        setUserAgentForPreference(userPreferences)
+        settings.saveFormData = userPreferences.savePasswordsEnabled && !isIncognito
+        applyJavaScriptPreference(settings)
+        applyTextReflowPreference(settings)
+        settings.blockNetworkImage = userPreferences.blockImagesEnabled
+
+        /* Text reflow zoom tracking. No single page-side signal
+         * (onScaleChanged, visualViewport, clientWidth) reports WebView
+         * pinch zoom reliably across versions, but WebView.getScale()
+         * always reflects it — so a lightweight poll reads it directly
+         * and drives the JS apply hook with the zoom ratio. */
+        if (!reflowPolling && userPreferences.textReflowEnabled) {
+            startReflowPolling()
+        }
+
+        // TODO: see if crashes still apply
+        settings.setSupportMultipleWindows(userPreferences.popupsEnabled)
+        settings.useWideViewPort = userPreferences.useWideViewPortEnabled
+        settings.loadWithOverviewMode = userPreferences.overviewModeEnabled
+        settings.textZoom = TextZoom.zoomPercent(userPreferences.textSize)
+        applyForceDarkPreference(settings)
+        applyCookiePreferences()
+    }
+
+    private fun applyPrivacyHeaders() {
         DoNotTrackPolicy.applyTo(requestHeaders, userPreferences.doNotTrackEnabled)
 
         if (userPreferences.saveDataEnabled) {
@@ -403,20 +432,9 @@ class ArktosCookieView(
             requestHeaders.remove(HEADER_REQUESTED_WITH)
             requestHeaders.remove(HEADER_WAP_PROFILE)
         }
+    }
 
-        settings.defaultTextEncodingName = userPreferences.textEncoding
-        setColorMode(userPreferences.renderingMode)
-
-        if (!isIncognito) {
-            settings.setGeolocationEnabled(userPreferences.locationEnabled)
-        } else {
-            settings.setGeolocationEnabled(false)
-        }
-
-        setUserAgentForPreference(userPreferences)
-
-        settings.saveFormData = userPreferences.savePasswordsEnabled && !isIncognito
-
+    private fun applyJavaScriptPreference(settings: WebSettings) {
         if (userPreferences.javaScriptEnabled) {
             settings.javaScriptEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
@@ -424,7 +442,9 @@ class ArktosCookieView(
             settings.javaScriptEnabled = false
             settings.javaScriptCanOpenWindowsAutomatically = false
         }
+    }
 
+    private fun applyTextReflowPreference(settings: WebSettings) {
         if (userPreferences.textReflowEnabled) {
             // NARROW_COLUMNS/TEXT_AUTOSIZING are deprecated and broken
             // on modern WebView (they collapse text on zoom) — the JS
@@ -453,25 +473,9 @@ class ArktosCookieView(
                 null
             )
         }
+    }
 
-        settings.blockNetworkImage = userPreferences.blockImagesEnabled
-
-        /* Text reflow zoom tracking. No single page-side signal
-         * (onScaleChanged, visualViewport, clientWidth) reports WebView
-         * pinch zoom reliably across versions, but WebView.getScale()
-         * always reflects it — so a lightweight poll reads it directly
-         * and drives the JS apply hook with the zoom ratio. */
-        if (!reflowPolling && userPreferences.textReflowEnabled) {
-            startReflowPolling()
-        }
-
-        // TODO: see if crashes still apply
-        settings.setSupportMultipleWindows(userPreferences.popupsEnabled)
-
-        settings.useWideViewPort = userPreferences.useWideViewPortEnabled
-        settings.loadWithOverviewMode = userPreferences.overviewModeEnabled
-        settings.textZoom = TextZoom.zoomPercent(userPreferences.textSize)
-
+    private fun applyForceDarkPreference(settings: WebSettings) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
             WebSettingsCompat.setForceDark(settings,
                 if (userPreferences.darkWebAddonEnabled(activity)) {
@@ -480,13 +484,15 @@ class ArktosCookieView(
                     WebSettingsCompat.FORCE_DARK_OFF
                 })
         }
+    }
 
+    private fun applyCookiePreferences() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView,
                     !userPreferences.blockThirdPartyCookiesEnabled)
         }
     }
-    
+
     @SuppressLint("NewApi")
     private fun startReflowPolling() {
         if (!reflowPolling) {
@@ -1018,39 +1024,29 @@ class ArktosCookieView(
         val result = webView?.hitTestResult
         val currentUrl = webView?.url
         val newUrl = result?.extra
+        val targetUrl = url ?: newUrl ?: return
 
         if (currentUrl != null && currentUrl.isSpecialUrl()) {
-            if (currentUrl.isBookmarkUrl()) {
-                if (url != null) {
-                    dialogBuilder.showLongPressedDialogForBookmarkUrl(activity, uiController, url)
-                } else if (newUrl != null) {
-                    dialogBuilder.showLongPressedDialogForBookmarkUrl(activity, uiController, newUrl)
-                }
-            } else if (currentUrl.isDownloadsUrl()) {
-                if (url != null) {
-                    dialogBuilder.showLongPressedDialogForDownloadUrl(activity, uiController, url)
-                } else if (newUrl != null) {
-                    dialogBuilder.showLongPressedDialogForDownloadUrl(activity, uiController, newUrl)
-                }
-            }
+            longClickSpecialPage(currentUrl, targetUrl)
         } else {
-            if (url != null) {
-                if (result != null) {
-                    if (result.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE || result.type == WebView.HitTestResult.IMAGE_TYPE) {
-                        dialogBuilder.showLongPressImageDialog(activity, uiController, url, result.extra!!, userAgent)
-                    } else {
-                        dialogBuilder.showLongPressLinkDialog(activity, uiController, url)
-                    }
-                } else {
-                    dialogBuilder.showLongPressLinkDialog(activity, uiController, url)
-                }
-            } else if (newUrl != null) {
-                if (result.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE || result.type == WebView.HitTestResult.IMAGE_TYPE) {
-                    dialogBuilder.showLongPressImageDialog(activity, uiController, newUrl, result.extra!!, userAgent)
-                } else {
-                    dialogBuilder.showLongPressLinkDialog(activity, uiController, newUrl)
-                }
-            }
+            longClickWebPage(targetUrl, result, url != null)
+        }
+    }
+
+    private fun longClickSpecialPage(currentUrl: String, targetUrl: String) {
+        if (currentUrl.isBookmarkUrl()) {
+            dialogBuilder.showLongPressedDialogForBookmarkUrl(activity, uiController, targetUrl)
+        } else if (currentUrl.isDownloadsUrl()) {
+            dialogBuilder.showLongPressedDialogForDownloadUrl(activity, uiController, targetUrl)
+        }
+    }
+
+    private fun longClickWebPage(targetUrl: String, result: WebView.HitTestResult?, explicitUrl: Boolean) {
+        val hitResult = if (explicitUrl) result else result ?: return
+        if (hitResult != null && (hitResult.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE || hitResult.type == WebView.HitTestResult.IMAGE_TYPE)) {
+            dialogBuilder.showLongPressImageDialog(activity, uiController, targetUrl, hitResult.extra!!, userAgent)
+        } else {
+            dialogBuilder.showLongPressLinkDialog(activity, uiController, targetUrl)
         }
     }
 

@@ -122,30 +122,30 @@ class IntentUtils(private val activity: Activity) {
         for (resolveInfo in handlers) {
             val filter = resolveInfo.filter ?: continue
             if (webScheme) {
-                val authorities = ArrayList<String>(filter.countDataAuthorities())
-                for (i in 0 until filter.countDataAuthorities()) {
-                    val entry = filter.getDataAuthority(i)
-                    if (entry != null && entry.host != null) {
-                        authorities.add(entry.host)
-                    }
-                }
-                if (ExternalAppLaunchPolicy.authorityMatchesHost(
-                        authorities,
-                        data.host
-                    )
-                ) {
-                    return true
-                }
-            } else if (filter.countDataAuthorities() > 0
-                || (filter.countDataSchemes() > 0
-                        && !filter.hasDataScheme("http")
-                        && !filter.hasDataScheme("https"))
-            ) {
+                if (webAuthorityMatches(filter, data.host)) return true
+            } else if (isSpecializedNonWebFilter(filter)) {
                 return true
             }
         }
         return false
     }
+
+    private fun webAuthorityMatches(filter: android.content.IntentFilter, host: String?): Boolean {
+        val authorities = ArrayList<String>(filter.countDataAuthorities())
+        for (i in 0 until filter.countDataAuthorities()) {
+            val entry = filter.getDataAuthority(i)
+            if (entry?.host != null) {
+                authorities.add(entry.host)
+            }
+        }
+        return ExternalAppLaunchPolicy.authorityMatchesHost(authorities, host)
+    }
+
+    private fun isSpecializedNonWebFilter(filter: android.content.IntentFilter): Boolean =
+        filter.countDataAuthorities() > 0 ||
+            (filter.countDataSchemes() > 0 &&
+                !filter.hasDataScheme("http") &&
+                !filter.hasDataScheme("https"))
 
     /**
      * Search for intent handlers that are specific to this URL aka, specialized

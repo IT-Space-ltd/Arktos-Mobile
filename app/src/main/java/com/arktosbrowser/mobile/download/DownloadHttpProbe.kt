@@ -82,31 +82,10 @@ object DownloadHttpProbe {
         var current = url
         var hops = 0
         while (hops <= MAX_REDIRECTS) {
-            val connection = try {
-                (if (proxy != null) URI(current).toURL().openConnection(proxy)
-                else URI(current).toURL().openConnection()) as? HttpURLConnection
-            } catch (e: Exception) {
-                null
-            } ?: return null
+            val connection = openConnection(current, proxy) ?: return null
 
             try {
-                connection.instanceFollowRedirects = false
-                connection.requestMethod = method
-                connection.connectTimeout = CONNECT_TIMEOUT_MS
-                connection.readTimeout = READ_TIMEOUT_MS
-                // Always send the page's user agent: some file hosts answer
-                // requests that lack a browser UA with an HTML interstitial,
-                // which is then what gets saved to disk.
-                if (!userAgent.isNullOrBlank()) {
-                    connection.setRequestProperty("User-Agent", userAgent)
-                }
-                if (!cookies.isNullOrBlank()) {
-                    connection.setRequestProperty("Cookie", cookies)
-                }
-                if (!referer.isNullOrBlank()) {
-                    connection.setRequestProperty("Referer", referer)
-                }
-                connection.setRequestProperty("Accept", "*/*")
+                configureConnection(connection, method, cookies, userAgent, referer)
 
                 val code = connection.responseCode
                 val location = connection.getHeaderField("Location")
@@ -118,15 +97,7 @@ object DownloadHttpProbe {
                     continue
                 }
 
-                return Result(
-                    finalUrl = current,
-                    statusCode = code,
-                    contentType = normalizedContentType(connection.getHeaderField("Content-Type")),
-                    contentDisposition = connection.getHeaderField("Content-Disposition"),
-                    contentLength = contentLengthOf(connection),
-                    acceptsRanges = connection.getHeaderField("Accept-Ranges")
-                        ?.trim()?.equals("bytes", ignoreCase = true) == true
-                )
+                return responseResult(connection, current, code)
             } catch (e: IOException) {
                 return null
             } catch (e: IllegalStateException) {
@@ -137,6 +108,49 @@ object DownloadHttpProbe {
         }
         return null
     }
+
+    private fun openConnection(url: String, proxy: Proxy?): HttpURLConnection? = try {
+        (if (proxy != null) URI(url).toURL().openConnection(proxy)
+        else URI(url).toURL().openConnection()) as? HttpURLConnection
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun configureConnection(
+        connection: HttpURLConnection,
+        method: String,
+        cookies: String?,
+        userAgent: String?,
+        referer: String?
+    ) {
+        connection.instanceFollowRedirects = false
+        connection.requestMethod = method
+        connection.connectTimeout = CONNECT_TIMEOUT_MS
+        connection.readTimeout = READ_TIMEOUT_MS
+        // Always send the page's user agent: some file hosts answer
+        // requests that lack a browser UA with an HTML interstitial,
+        // which is then what gets saved to disk.
+        if (!userAgent.isNullOrBlank()) {
+            connection.setRequestProperty("User-Agent", userAgent)
+        }
+        if (!cookies.isNullOrBlank()) {
+            connection.setRequestProperty("Cookie", cookies)
+        }
+        if (!referer.isNullOrBlank()) {
+            connection.setRequestProperty("Referer", referer)
+        }
+        connection.setRequestProperty("Accept", "*/*")
+    }
+
+    private fun responseResult(connection: HttpURLConnection, current: String, code: Int) = Result(
+        finalUrl = current,
+        statusCode = code,
+        contentType = normalizedContentType(connection.getHeaderField("Content-Type")),
+        contentDisposition = connection.getHeaderField("Content-Disposition"),
+        contentLength = contentLengthOf(connection),
+        acceptsRanges = connection.getHeaderField("Accept-Ranges")
+            ?.trim()?.equals("bytes", ignoreCase = true) == true
+    )
 
     private fun normalizedContentType(raw: String?): String? =
         raw?.substringBefore(';')?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }

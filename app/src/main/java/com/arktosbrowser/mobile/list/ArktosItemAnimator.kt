@@ -107,73 +107,85 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
             animateRemoveImpl(holder)
         }
         pendingRemovals.clear()
-        // Next, move stuff
-        if (movesPending) {
-            val moves = ArrayList(pendingMoves)
-            movesList.add(moves)
-            pendingMoves.clear()
-            val mover = Runnable {
-                for (moveInfo in moves) {
-                    animateMoveImpl(
-                        moveInfo.holder, moveInfo.fromX, moveInfo.fromY,
-                        moveInfo.toX, moveInfo.toY
-                    )
-                }
-                moves.clear()
-                movesList.remove(moves)
+        runPendingMoveAnimations(movesPending, removalsPending)
+        runPendingChangeAnimations(changesPending, removalsPending)
+        runPendingAddAnimations(additionsPending, removalsPending, movesPending, changesPending)
+    }
+
+    private fun runPendingMoveAnimations(movesPending: Boolean, removalsPending: Boolean) {
+        if (!movesPending) return
+        val moves = ArrayList(pendingMoves)
+        movesList.add(moves)
+        pendingMoves.clear()
+        val mover = Runnable {
+            for (moveInfo in moves) {
+                animateMoveImpl(
+                    moveInfo.holder, moveInfo.fromX, moveInfo.fromY,
+                    moveInfo.toX, moveInfo.toY
+                )
             }
-            if (removalsPending) {
-                val view = moves[0].holder.itemView
-                ViewCompat.postOnAnimationDelayed(view, mover, removeDuration)
-            } else {
-                mover.run()
-            }
+            moves.clear()
+            movesList.remove(moves)
         }
-        // Next, change stuff, to run in parallel with move animations
-        if (changesPending) {
-            val changes = ArrayList(pendingChanges)
-            changesList.add(changes)
-            pendingChanges.clear()
-            val changer = Runnable {
-                for (change in changes) {
-                    animateChangeImpl(change)
-                }
-                changes.clear()
-                changesList.remove(changes)
-            }
-            if (removalsPending) {
-                val holder = changes[0].oldHolder
-                if (holder != null) {
-                    ViewCompat.postOnAnimationDelayed(holder.itemView, changer, removeDuration)
-                }
-            } else {
-                changer.run()
-            }
-        }
-        // Next, add stuff
-        if (additionsPending) {
-            val additions = ArrayList(pendingAdditions)
-            additionsList.add(additions)
-            pendingAdditions.clear()
-            val adder = Runnable {
-                for (holder in additions) {
-                    animateAddImpl(holder)
-                }
-                additions.clear()
-                additionsList.remove(additions)
-            }
-            if (removalsPending || movesPending || changesPending) {
-                val removeDuration = if (removalsPending) removeDuration else 0
-                val moveDuration = if (movesPending) moveDuration else 0
-                val changeDuration = if (changesPending) changeDuration else 0
-                val totalDelay = removeDuration + Math.max(moveDuration, changeDuration)
-                val view = additions[0].itemView
-                ViewCompat.postOnAnimationDelayed(view, adder, totalDelay)
-            } else {
-                adder.run()
-            }
+        if (removalsPending) {
+            val view = moves[0].holder.itemView
+            ViewCompat.postOnAnimationDelayed(view, mover, removeDuration)
+        } else {
+            mover.run()
         }
     }
+
+    private fun runPendingChangeAnimations(changesPending: Boolean, removalsPending: Boolean) {
+        if (!changesPending) return
+        val changes = ArrayList(pendingChanges)
+        changesList.add(changes)
+        pendingChanges.clear()
+        val changer = Runnable {
+            for (change in changes) {
+                animateChangeImpl(change)
+            }
+            changes.clear()
+            changesList.remove(changes)
+        }
+        if (removalsPending) {
+            val holder = changes[0].oldHolder
+            if (holder != null) {
+                ViewCompat.postOnAnimationDelayed(holder.itemView, changer, removeDuration)
+            }
+        } else {
+            changer.run()
+        }
+    }
+
+    private fun runPendingAddAnimations(
+        additionsPending: Boolean,
+        removalsPending: Boolean,
+        movesPending: Boolean,
+        changesPending: Boolean
+    ) {
+        if (!additionsPending) return
+        val additions = ArrayList(pendingAdditions)
+        additionsList.add(additions)
+        pendingAdditions.clear()
+        val adder = Runnable {
+            for (holder in additions) {
+                animateAddImpl(holder)
+            }
+            additions.clear()
+            additionsList.remove(additions)
+        }
+        if (removalsPending || movesPending || changesPending) {
+            val removeDuration = if (removalsPending) removeDuration else 0
+            val moveDuration = if (movesPending) moveDuration else 0
+            val changeDuration = if (changesPending) changeDuration else 0
+            val totalDelay = removeDuration + Math.max(moveDuration, changeDuration)
+            val view = additions[0].itemView
+            ViewCompat.postOnAnimationDelayed(view, adder, totalDelay)
+        } else {
+            adder.run()
+        }
+    }
+
 
     override fun animateRemove(holder: ViewHolder): Boolean {
         resetAnimation(holder)
@@ -424,6 +436,18 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
         // this will trigger end callback which should set properties to their target values.
         ViewCompat.animate(view).cancel()
         // TODO if some other animations are chained to end, how do we cancel them as well?
+        endPendingMoveAnimation(item, view)
+        endChangeAnimation(pendingChanges, item)
+        endPendingRemoveAnimation(item, view)
+        endPendingAddAnimation(item, view)
+        endQueuedChangeAnimations(item)
+        endQueuedMoveAnimations(item, view)
+        endQueuedAddAnimations(item, view)
+        endActiveAnimations(item)
+        dispatchFinishedWhenDone()
+    }
+
+    private fun endPendingMoveAnimation(item: ViewHolder, view: View) {
         for (i in pendingMoves.indices.reversed()) {
             val moveInfo = pendingMoves[i]
             if (moveInfo.holder === item) {
@@ -433,16 +457,23 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 pendingMoves.removeAt(i)
             }
         }
-        endChangeAnimation(pendingChanges, item)
+    }
+
+    private fun endPendingRemoveAnimation(item: ViewHolder, view: View) {
         if (pendingRemovals.remove(item)) {
             ViewCompat.setAlpha(view, 1f)
             dispatchRemoveFinished(item)
         }
+    }
+
+    private fun endPendingAddAnimation(item: ViewHolder, view: View) {
         if (pendingAdditions.remove(item)) {
             ViewCompat.setAlpha(view, 1f)
             dispatchAddFinished(item)
         }
+    }
 
+    private fun endQueuedChangeAnimations(item: ViewHolder) {
         for (i in changesList.indices.reversed()) {
             val changes = changesList[i]
             endChangeAnimation(changes, item)
@@ -450,6 +481,9 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 changesList.removeAt(i)
             }
         }
+    }
+
+    private fun endQueuedMoveAnimations(item: ViewHolder, view: View) {
         for (i in movesList.indices.reversed()) {
             val moves = movesList[i]
             for (j in moves.indices.reversed()) {
@@ -466,6 +500,9 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 }
             }
         }
+    }
+
+    private fun endQueuedAddAnimations(item: ViewHolder, view: View) {
         for (i in additionsList.indices.reversed()) {
             val additions = additionsList[i]
             if (additions.remove(item)) {
@@ -476,7 +513,9 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 }
             }
         }
+    }
 
+    private fun endActiveAnimations(item: ViewHolder) {
         // animations should be ended by the cancel above.
         check(!(removeAnimations.remove(item) && DEBUG)) {
             "after animation is cancelled, item should not be in mRemoveAnimations list"
@@ -493,8 +532,8 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
         check(!(moveAnimations.remove(item) && DEBUG)) {
             "after animation is cancelled, item should not be in mMoveAnimations list"
         }
-        dispatchFinishedWhenDone()
     }
+
 
     private fun resetAnimation(holder: ViewHolder) {
         clearInterpolator(holder.itemView)
@@ -534,6 +573,20 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
     }
 
     override fun endAnimations() {
+        endPendingAnimations()
+        if (!isRunning) {
+            return
+        }
+        endQueuedAnimations()
+        cancelAll(removeAnimations)
+        cancelAll(moveAnimations)
+        cancelAll(addAnimations)
+        cancelAll(changeAnimations)
+
+        dispatchAnimationsFinished()
+    }
+
+    private fun endPendingAnimations() {
         var count = pendingMoves.size
         for (i in count - 1 downTo 0) {
             val item = pendingMoves[i]
@@ -562,14 +615,19 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
             endChangeAnimationIfNecessary(pendingChanges[i])
         }
         pendingChanges.clear()
-        if (!isRunning) {
-            return
-        }
+    }
 
-        var listCount = movesList.size
+    private fun endQueuedAnimations() {
+        endQueuedMoves()
+        endQueuedAdditions()
+        endQueuedChanges()
+    }
+
+    private fun endQueuedMoves() {
+        val listCount = movesList.size
         for (i in listCount - 1 downTo 0) {
             val moves = movesList[i]
-            count = moves.size
+            val count = moves.size
             for (j in count - 1 downTo 0) {
                 val moveInfo = moves[j]
                 val item = moveInfo.holder
@@ -583,10 +641,13 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 }
             }
         }
-        listCount = additionsList.size
+    }
+
+    private fun endQueuedAdditions() {
+        val listCount = additionsList.size
         for (i in listCount - 1 downTo 0) {
             val additions = additionsList[i]
-            count = additions.size
+            val count = additions.size
             for (j in count - 1 downTo 0) {
                 val item = additions[j]
                 val view = item.itemView
@@ -598,10 +659,13 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 }
             }
         }
-        listCount = changesList.size
+    }
+
+    private fun endQueuedChanges() {
+        val listCount = changesList.size
         for (i in listCount - 1 downTo 0) {
             val changes = changesList[i]
-            count = changes.size
+            val count = changes.size
             for (j in count - 1 downTo 0) {
                 endChangeAnimationIfNecessary(changes[j])
                 if (changes.isEmpty()) {
@@ -609,14 +673,8 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
                 }
             }
         }
-
-        cancelAll(removeAnimations)
-        cancelAll(moveAnimations)
-        cancelAll(addAnimations)
-        cancelAll(changeAnimations)
-
-        dispatchAnimationsFinished()
     }
+
 
     private fun cancelAll(viewHolders: List<ViewHolder>) {
         for (i in viewHolders.indices.reversed()) {

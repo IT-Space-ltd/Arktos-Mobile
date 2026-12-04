@@ -35,6 +35,18 @@ When you add an entry here, mirror it in the HTML page.
   simplified obsolete SDK branches, and converted single-method
   interfaces to Kotlin functional interfaces.
 
+
+- Structural complexity cleanup: large browser-menu, page-lifecycle,
+  navigation-policy, download-probe, SSL-dialog, sync, WebRTC-permission,
+  tab-animation, and WebView/Gecko binding methods were split into focused
+  helpers without changing behavior, reducing the SonarLint cognitive
+  complexity hotspots across both engine flavors.
+- Gecko flavor updated to GeckoView 161.0.20261130185826 (was
+  160.0.20261116130455), the latest published stable-channel build.
+- Dependency updates included from the open Dependabot PRs: Gradle wrapper
+  9.9.2 → 9.9.3, mockito-core 5.24.0 → 5.25.0, and Rust uniffi
+  0.32.2 → 0.33.0.
+
 1.2.16 — Ad-block list refresh + dependency updates
 
 

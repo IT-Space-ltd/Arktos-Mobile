@@ -156,6 +156,37 @@ class NavigationPolicy {
     ): NavigationDecision {
         val url = nav.url
 
+        decideNavigationGate(url, config)?.let { return it }
+
+        // Incognito never hands a URL to another app; with the
+        // "don't leave the app" pref only mailto/tel-style links do —
+        // mirrors `isIncognito || blockIntent && !isMailOrIntent`.
+        // `about:` pages also stay inside (`URLUtil.isAboutUrl` gate).
+        val wantsExternal = isExternalUrl(url)
+        if (!config.incognito && !url.isAboutUrl() &&
+            !(config.blockIntent && !wantsExternal) &&
+            (wantsExternal || launchExternal(url))) {
+            return NavigationDecision.Deny
+        }
+
+        // continueLoadingUrl's tail: unloadable schemes are dropped
+        // before the referrer takeover re-issues the load.
+        if (!isLoadableUrl(url)) return NavigationDecision.Deny
+
+        return decideByReferrer(nav, config)
+            // The interception phase: verdicts and the offline probe —
+            // on WebView these run in shouldInterceptRequest, after
+            // the override gates above claimed (or passed) the load.
+            ?: decideByVerdict(url, nav, config)
+            ?: decideByConnectivity(url, config)
+            ?: NavigationDecision.Proceed
+    }
+
+    /** Scheme/security gates that can rewrite or answer a navigation before app handoff. */
+    private fun decideNavigationGate(
+        url: String,
+        config: NavigationPolicyConfig
+    ): NavigationDecision? {
         // SEC04 — the consent marker only resolves while its warning
         // is displayed, and is swallowed either way so it can never
         // navigate.
@@ -202,8 +233,6 @@ class NavigationPolicy {
 
         // prefer-HTTPS: upgrade once per host, then fall through on
         // retry so a site without HTTPS can still load (no ping-pong).
-        // The WebView runs this from onPageStarted; a navigation
-        // delegate sees it earlier, which is equivalent for a rewrite.
         if (config.preferHttps && url.startsWith("http://")) {
             val host = HttpsOnlyGate.hostOf(url)
             if (host !in httpsUpgradedHosts) {
@@ -211,29 +240,7 @@ class NavigationPolicy {
                 return NavigationDecision.Redirect(HttpsOnlyGate.upgradedUrl(url))
             }
         }
-
-        // Incognito never hands a URL to another app; with the
-        // "don't leave the app" pref only mailto/tel-style links do —
-        // mirrors `isIncognito || blockIntent && !isMailOrIntent`.
-        // `about:` pages also stay inside (`URLUtil.isAboutUrl` gate).
-        val wantsExternal = isExternalUrl(url)
-        if (!config.incognito && !url.isAboutUrl() &&
-            !(config.blockIntent && !wantsExternal) &&
-            (wantsExternal || launchExternal(url))) {
-            return NavigationDecision.Deny
-        }
-
-        // continueLoadingUrl's tail: unloadable schemes are dropped
-        // before the referrer takeover re-issues the load.
-        if (!isLoadableUrl(url)) return NavigationDecision.Deny
-
-        return decideByReferrer(nav, config)
-            // The interception phase: verdicts and the offline probe —
-            // on WebView these run in shouldInterceptRequest, after
-            // the override gates above claimed (or passed) the load.
-            ?: decideByVerdict(url, nav, config)
-            ?: decideByConnectivity(url, config)
-            ?: NavigationDecision.Proceed
+        return null
     }
 
     /**

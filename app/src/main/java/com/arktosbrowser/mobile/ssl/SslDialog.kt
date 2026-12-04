@@ -47,31 +47,7 @@ fun Context.showSslDialog(
         connectionText.text = sslConnectionLabel(sslState)
         connectionText.setTextColor(sslVerdictColor(sslState, mergedRank, darkTheme))
 
-        if (sslCertificate != null) {
-            findViewById<TextView>(R.id.ssl_layout_issue_by).text = sslCertificate.issuedBy.cName
-            findViewById<TextView>(R.id.ssl_layout_issue_to).text =
-                sslCertificate.issuedTo.oName?.takeIf(String::isNotBlank)
-                    ?: sslCertificate.issuedTo.cName
-            findViewById<TextView>(R.id.ssl_layout_issue_date).text =
-                dateFormat.format(sslCertificate.validNotBeforeDate)
-            findViewById<TextView>(R.id.ssl_layout_expire_date).text =
-                dateFormat.format(sslCertificate.validNotAfterDate)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                val cert = sslCertificate.x509Certificate
-                findViewById<TextView>(R.id.ssl_layout_serial_number).text = cert?.sigAlgName
-            } else {
-                findViewById<TextView>(R.id.ssl_layout_serial_number).visibility = View.GONE
-                findViewById<TextView>(R.id.algorithm).visibility = View.GONE
-            }
-        } else {
-            listOf(
-                R.id.ssl_label_issued_by, R.id.ssl_layout_issue_by,
-                R.id.ssl_label_issued_to, R.id.ssl_layout_issue_to,
-                R.id.ssl_label_issued_on, R.id.ssl_layout_issue_date,
-                R.id.ssl_label_expires_on, R.id.ssl_layout_expire_date,
-                R.id.algorithm, R.id.ssl_layout_serial_number
-            ).forEach { findViewById<TextView>(it).visibility = View.GONE }
-        }
+        bindCertificateRows(this, sslCertificate, dateFormat)
 
         findViewById<TextView>(R.id.ssl_layout_rank_tranco).text =
             if (trancoRank > 0) "#${String.format("%,d", trancoRank)}"
@@ -118,6 +94,38 @@ fun Context.showSslDialog(
     if (boundedHeight < contentView.measuredHeight) {
         contentView.layoutParams.height = boundedHeight
         contentView.requestLayout()
+    }
+}
+
+private fun bindCertificateRows(
+    contentView: View,
+    sslCertificate: SslCertificate?,
+    dateFormat: java.text.DateFormat
+) {
+    if (sslCertificate != null) {
+        contentView.findViewById<TextView>(R.id.ssl_layout_issue_by).text = sslCertificate.issuedBy.cName
+        contentView.findViewById<TextView>(R.id.ssl_layout_issue_to).text =
+            sslCertificate.issuedTo.oName?.takeIf(String::isNotBlank)
+                ?: sslCertificate.issuedTo.cName
+        contentView.findViewById<TextView>(R.id.ssl_layout_issue_date).text =
+            dateFormat.format(sslCertificate.validNotBeforeDate)
+        contentView.findViewById<TextView>(R.id.ssl_layout_expire_date).text =
+            dateFormat.format(sslCertificate.validNotAfterDate)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val cert = sslCertificate.x509Certificate
+            contentView.findViewById<TextView>(R.id.ssl_layout_serial_number).text = cert?.sigAlgName
+        } else {
+            contentView.findViewById<TextView>(R.id.ssl_layout_serial_number).visibility = View.GONE
+            contentView.findViewById<TextView>(R.id.algorithm).visibility = View.GONE
+        }
+    } else {
+        listOf(
+            R.id.ssl_label_issued_by, R.id.ssl_layout_issue_by,
+            R.id.ssl_label_issued_to, R.id.ssl_layout_issue_to,
+            R.id.ssl_label_issued_on, R.id.ssl_layout_issue_date,
+            R.id.ssl_label_expires_on, R.id.ssl_layout_expire_date,
+            R.id.algorithm, R.id.ssl_layout_serial_number
+        ).forEach { contentView.findViewById<TextView>(it).visibility = View.GONE }
     }
 }
 
