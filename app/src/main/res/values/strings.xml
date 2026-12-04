@@ -44,6 +44,7 @@
     <string name="downloads_share_file">Share file</string>
     <string name="downloads_share_url">Share URL</string>
     <string name="downloads_rename">Rename file</string>
+    <string name="downloads_file_operation_failed">File operation failed</string>
     <string name="downloads_delete">Delete</string>
     <string name="download_settings_title">Download Settings</string>
     <string name="download_settings_storage">File storage</string>

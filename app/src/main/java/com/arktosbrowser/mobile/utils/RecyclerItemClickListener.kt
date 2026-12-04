@@ -28,8 +28,12 @@ class RecyclerItemClickListener(context: Context?, recyclerView: RecyclerView, p
         return false
     }
 
-    override fun onTouchEvent(view: RecyclerView, motionEvent: MotionEvent) {}
-    override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
+    override fun onTouchEvent(view: RecyclerView, motionEvent: MotionEvent) {
+        // Interception consumes the tap; direct touch forwarding is intentionally unused.
+    }
+    override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+        // Child scrolling does not change this simple tap interceptor.
+    }
 
     init {
         mGestureDetector = GestureDetector(context, object : SimpleOnGestureListener() {

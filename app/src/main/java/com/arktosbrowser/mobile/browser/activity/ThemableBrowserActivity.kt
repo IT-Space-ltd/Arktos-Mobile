@@ -66,10 +66,8 @@ abstract class ThemableBrowserActivity : AppCompatActivity() {
     }
 
     private fun resetPreferences() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            if (userPreferences.useBlackStatusBar || !userPreferences.showTabsInDrawer) {
-                window.statusBarColor = Color.BLACK
-            }
+        if (userPreferences.useBlackStatusBar || !userPreferences.showTabsInDrawer) {
+            window.statusBarColor = Color.BLACK
         }
     }
 

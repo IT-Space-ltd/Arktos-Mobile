@@ -206,7 +206,7 @@ class ArktosCookieWebClient(
     }
 
     private fun blockedPageResponse(html: String): WebResourceResponse =
-        WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(html.toByteArray()))
+        WebResourceResponse(MIME_TEXT_HTML, "UTF-8", ByteArrayInputStream(html.toByteArray()))
 
     /**
      * The offline variant of the generated error page (upstream #323).
@@ -285,7 +285,7 @@ class ArktosCookieWebClient(
             val html = activity.assets.open("changelog.html").bufferedReader()
                 .use { it.readText() }
                 .let { ChangelogPage.applyDarkTheme(it, blockPageColor().isNotEmpty()) }
-            return WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(html.toByteArray()))
+            return WebResourceResponse(MIME_TEXT_HTML, "UTF-8", ByteArrayInputStream(html.toByteArray()))
         }
         val asset = ArktosCore.changelogAssetName(requestUrl)
         if (asset.isNotEmpty()) {
@@ -427,7 +427,7 @@ class ArktosCookieWebClient(
             val builder = MaterialAlertDialogBuilder(activity)
             builder.setTitle(activity.resources.getString(R.string.install_userscript))
             builder.setMessage(activity.resources.getString(R.string.install_userscript_description))
-            builder.setPositiveButton(R.string.yes){ dialog, which ->
+            builder.setPositiveButton(R.string.yes){ _, _ ->
                 view.evaluateJavascript("""(function() {
                 return document.body.innerText;
                 })()""".trimMargin()) {
@@ -681,33 +681,25 @@ class ArktosCookieWebClient(
                                 return localStorage.getItem("link1");
                                 })()""".trimMargin()) {
                             userPreferences.link1 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript("""(function() {
-                                                    localStorage.setItem("shouldUpdate", "no");
-                                                    })()"""){}
+                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
                         }
                         view.evaluateJavascript("""(function() {
                             return localStorage.getItem("link2");
                             })()""".trimMargin()) {
                             userPreferences.link2 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript("""(function() {
-                                            localStorage.setItem("shouldUpdate", "no");
-                                            })()"""){}
+                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
                         }
                         view.evaluateJavascript("""(function() {
                             return localStorage.getItem("link3");
                             })()""".trimMargin()) {
                             userPreferences.link3 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript("""(function() {
-                                            localStorage.setItem("shouldUpdate", "no");
-                                            })()"""){}
+                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
                         }
                         view.evaluateJavascript("""(function() {
                             return localStorage.getItem("link4");
                             })()""".trimMargin()) {
                             userPreferences.link4 = it.substring(1, it.length - 1)
-                            view.evaluateJavascript("""(function() {
-                                            localStorage.setItem("shouldUpdate", "no");
-                                            })()"""){}
+                            view.evaluateJavascript(CLEAR_SHOULD_UPDATE_JS){}
                         }
                         Handler(Looper.getMainLooper()).postDelayed({
                             uiController.newTabButtonClicked()
@@ -800,7 +792,7 @@ class ArktosCookieWebClient(
             val reload = activity.getString(R.string.error_reload)
             webview.loadUrl("about:blank")
             errorPageOriginalUrl = failingUrl
-            webview.loadDataWithBaseURL(failingUrl, buildErrorPage(color, title, errorText, activity.getString(R.string.error_page_hint), reload, true, reloadCode), "text/html", "UTF-8", null)
+            webview.loadDataWithBaseURL(failingUrl, buildErrorPage(color, title, errorText, activity.getString(R.string.error_page_hint), reload, true, reloadCode), MIME_TEXT_HTML, "UTF-8", null)
             uiController.updateUrl(failingUrl, false)
             currentUrl = failingUrl
             webview.settings.javaScriptEnabled = siteSettings.javaScriptEnabled(failingUrl)
@@ -1107,6 +1099,10 @@ class ArktosCookieWebClient(
     companion object {
 
         private const val TAG = "ArktosCookieWebClient"
+        private const val MIME_TEXT_HTML = "text/html"
+        private const val CLEAR_SHOULD_UPDATE_JS = """(function() {
+            localStorage.setItem("shouldUpdate", "no");
+        })()"""
 
     }
 }

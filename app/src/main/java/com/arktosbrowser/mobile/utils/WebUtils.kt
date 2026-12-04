@@ -85,20 +85,12 @@ object WebUtils {
         }
     }
 
-    fun deleteDir(dir: File?): Boolean {
-        if (dir != null && dir.isDirectory) {
+    fun deleteDir(dir: File?): Boolean = when {
+        dir != null && dir.isDirectory -> {
             val children = dir.list() ?: return false
-            for (child in children) {
-                val success = deleteDir(File(dir, child))
-                if (!success) {
-                    return false
-                }
-            }
-            return dir.delete()
-        } else if (dir != null && dir.isFile) {
-            return dir.delete()
-        } else {
-            return false
+            children.all { deleteDir(File(dir, it)) } && dir.delete()
         }
+        dir != null && dir.isFile -> dir.delete()
+        else -> false
     }
 }

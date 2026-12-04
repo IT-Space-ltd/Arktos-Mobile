@@ -180,6 +180,7 @@
             <li>Fixed the legacy WebView userscript fallback: scripts without any external @require entries now execute, requirement downloads share the bounded OkHttp path with connection/read timeouts and a size cap, and injection no longer races arbitrary page navigation.</li>
             <li>Hardened corruption recovery for the encrypted store and login vault: quarantine/persistence file moves are checked atomic-style filesystem operations, repeated broken vaults are preserved under distinct names, and temporary key/vault files no longer depend on ignored rename/delete results.</li>
             <li>Cleaned the remaining XML/JavaScript hygiene findings: removed dead commented-out resources/manifest entries, modernized the AMP cleanup loops without changing their behavior, and flattened userscript-host registration promise handling.</li>
+            <li>Kotlin hygiene and reliability cleanup: removed dead/commented-out code and unused state, made download/rank-list file operations report failures, replaced fragile rename/delete idioms, deduplicated protocol/MIME constants, documented intentional callback no-ops, simplified obsolete SDK branches, and converted single-method interfaces to Kotlin functional interfaces.</li>
         </ul>
         <h2>1.2.16 — Ad-block list refresh + dependency updates</h2>
         <ul>

@@ -40,7 +40,7 @@ class MenuItemAdapter(private val mContext: Context, private val items: MutableL
         val inflater = mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
 
         // TODO: Move to an item decoration for dividers
-        when(items[position]){
+        return when(items[position]){
             is MenuItemClass ->{
                 val row: View = inflater.inflate(R.layout.menu_row, parent, false)
 
@@ -66,19 +66,15 @@ class MenuItemAdapter(private val mContext: Context, private val items: MutableL
                 }
                 ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(tint))
 
-                return row
+                row
             }
-            is MenuDividerClass -> {
-                return inflater.inflate(R.layout.divider, parent, false)
-            }
-            else -> return null
+            is MenuDividerClass -> inflater.inflate(R.layout.divider, parent, false)
+            else -> null
         }
-
-
     }
 
     override fun getItem(position: Int): Any {
-        return items.get(position)
+        return items[position]
     }
 
 }

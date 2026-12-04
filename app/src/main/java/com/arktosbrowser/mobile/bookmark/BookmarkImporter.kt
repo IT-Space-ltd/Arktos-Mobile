@@ -9,7 +9,7 @@ import java.io.InputStream
  * An importer that imports [Bookmark.Entry] from an [InputStream]. Supported formats are details of
  * the implementation.
  */
-interface BookmarkImporter {
+fun interface BookmarkImporter {
 
     /**
      * Synchronously converts an [InputStream] to a [List] of [Bookmark.Entry].

@@ -385,10 +385,10 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
     private fun endChangeAnimation(infoList: MutableList<ChangeInfo>, item: ViewHolder) {
         for (i in infoList.indices.reversed()) {
             val changeInfo = infoList[i]
-            if (endChangeAnimationIfNecessary(changeInfo, item)) {
-                if (changeInfo.oldHolder == null && changeInfo.newHolder == null) {
-                    infoList.remove(changeInfo)
-                }
+            if (endChangeAnimationIfNecessary(changeInfo, item) &&
+                changeInfo.oldHolder == null && changeInfo.newHolder == null
+            ) {
+                infoList.remove(changeInfo)
             }
         }
     }
@@ -478,32 +478,20 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
         }
 
         // animations should be ended by the cancel above.
-        if (removeAnimations.remove(item) && DEBUG) {
-            throw IllegalStateException(
-                "after animation is cancelled, item should not be in "
-                    + "mRemoveAnimations list"
-            )
+        check(!(removeAnimations.remove(item) && DEBUG)) {
+            "after animation is cancelled, item should not be in mRemoveAnimations list"
         }
 
-        if (addAnimations.remove(item) && DEBUG) {
-            throw IllegalStateException(
-                "after animation is cancelled, item should not be in "
-                    + "mAddAnimations list"
-            )
+        check(!(addAnimations.remove(item) && DEBUG)) {
+            "after animation is cancelled, item should not be in mAddAnimations list"
         }
 
-        if (changeAnimations.remove(item) && DEBUG) {
-            throw IllegalStateException(
-                "after animation is cancelled, item should not be in "
-                    + "mChangeAnimations list"
-            )
+        check(!(changeAnimations.remove(item) && DEBUG)) {
+            "after animation is cancelled, item should not be in mChangeAnimations list"
         }
 
-        if (moveAnimations.remove(item) && DEBUG) {
-            throw IllegalStateException(
-                "after animation is cancelled, item should not be in "
-                    + "mMoveAnimations list"
-            )
+        check(!(moveAnimations.remove(item) && DEBUG)) {
+            "after animation is cancelled, item should not be in mMoveAnimations list"
         }
         dispatchFinishedWhenDone()
     }
@@ -637,11 +625,17 @@ class ArktosItemAnimator(private val slide: Slide) : SimpleItemAnimator() {
     }
 
     private open class VpaListenerAdapter : ViewPropertyAnimatorListener {
-        override fun onAnimationStart(view: View) {}
+        override fun onAnimationStart(view: View) {
+            // Listener adapter: subclasses override only the events they consume.
+        }
 
-        override fun onAnimationEnd(view: View) {}
+        override fun onAnimationEnd(view: View) {
+            // Listener adapter: subclasses override only the events they consume.
+        }
 
-        override fun onAnimationCancel(view: View) {}
+        override fun onAnimationCancel(view: View) {
+            // Listener adapter: subclasses override only the events they consume.
+        }
     }
 
     companion object {

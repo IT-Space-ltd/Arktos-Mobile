@@ -23,6 +23,8 @@ import java.net.URLEncoder
  */
 object HttpsOnlyGate {
 
+    private const val HTTP_SCHEME = "http://"
+
     /**
      * The interstitial "Proceed anyway" target prefix; the cleartext
      * URL follows percent-encoded in the `u` parameter.
@@ -36,7 +38,7 @@ object HttpsOnlyGate {
      * generated pages and all other schemes never warn.
      */
     fun isCleartextNavigation(url: String, strict: Boolean, allowedHosts: Set<String>): Boolean =
-        strict && url.startsWith("http://") && hostOf(url) !in allowedHosts
+        strict && url.startsWith(HTTP_SCHEME) && hostOf(url) !in allowedHosts
 
     /**
      * The `https://` upgrade of a cleartext URL, preserving host,
@@ -44,7 +46,7 @@ object HttpsOnlyGate {
      * button target.
      */
     fun upgradedUrl(cleartextUrl: String): String =
-        "https://" + cleartextUrl.removePrefix("http://")
+        "https://" + cleartextUrl.removePrefix(HTTP_SCHEME)
 
     /**
      * The consent-marker URL the proceed button navigates to: the
@@ -64,7 +66,7 @@ object HttpsOnlyGate {
         val target = runCatching {
             URLDecoder.decode(url.removePrefix(PROCEED_URL_PREFIX), Charsets.UTF_8.name())
         }.getOrNull() ?: return null
-        return target.takeIf { it.startsWith("http://") }
+        return target.takeIf { it.startsWith(HTTP_SCHEME) }
     }
 
     /**

@@ -105,7 +105,7 @@ data class RequestDecision(
 // Navigations and subresource requests are gated through this.
 // Implementations must be thread-safe: engines fire request decisions
 // on IO/net threads, not the main thread.
-interface RequestPolicy {
+fun interface RequestPolicy {
     fun decide(request: NavigationRequest): RequestDecision
 }
 

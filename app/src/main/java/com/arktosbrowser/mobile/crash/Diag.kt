@@ -69,7 +69,7 @@ object Diag {
     fun installHandler(app: Context, chain: Thread.UncaughtExceptionHandler? = null) {
         val prev = chain ?: Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, ex ->
-            report(app, thread, ex)
+            report(app, ex)
             if (prev != null && prev !== Thread.getDefaultUncaughtExceptionHandler()) {
                 prev.uncaughtException(thread, ex)
             } else {
@@ -91,7 +91,7 @@ object Diag {
     }
 
     /** The fatal-Java path — every step guarded so nothing can silence it. */
-    private fun report(app: Context, thread: Thread, ex: Throwable) {
+    private fun report(app: Context, ex: Throwable) {
         val trace = ex.javaClass.name + ": " + (ex.message ?: "") +
             "\n" + android.util.Log.getStackTraceString(ex)
         runCatching {

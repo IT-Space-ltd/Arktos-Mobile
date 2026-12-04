@@ -134,13 +134,13 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
                 })
             }
             withSingleChoiceItems(values, userPreferences.suggestionChoice) {
-                updateSearchNum(it, activity as Activity, summaryUpdater)
+                updateSearchNum(it, summaryUpdater)
             }
             setPositiveButton(R.string.action_ok, null)
         }
     }
 
-    private fun updateSearchNum(choice: SuggestionNumChoice, activity: Activity, summaryUpdater: SummaryUpdater) {
+    private fun updateSearchNum(choice: SuggestionNumChoice, summaryUpdater: SummaryUpdater) {
         val stringArray = resources.getStringArray(R.array.suggestion_name_array)
 
         userPreferences.suggestionChoice = choice
@@ -213,9 +213,13 @@ class GeneralSettingsFragment : AbstractSettingsFragment() {
             private val regularColor: Int
     ) : TextWatcher {
 
-        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
+        override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
+            // Validation only needs the final editable text.
+        }
 
-        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
+        override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
+            // Validation only needs the final editable text.
+        }
 
         override fun afterTextChanged(s: Editable) {
             if (!FileUtils.isWriteAccessAvailable(s.toString())) {

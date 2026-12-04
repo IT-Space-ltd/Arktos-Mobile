@@ -69,18 +69,32 @@ object MemoryLeakUtils {
     }
 
     abstract class LifecycleAdapter : Application.ActivityLifecycleCallbacks {
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivityStarted(activity: Activity) {}
+        override fun onActivityStarted(activity: Activity) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityResumed(activity: Activity) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivityStopped(activity: Activity) {}
+        override fun onActivityStopped(activity: Activity) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
 
-        override fun onActivityDestroyed(activity: Activity) {}
+        override fun onActivityDestroyed(activity: Activity) {
+            // Lifecycle adapter: consumers override only the events they need.
+        }
     }
 }

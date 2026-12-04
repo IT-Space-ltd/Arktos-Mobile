@@ -100,7 +100,7 @@ class ShortcutIconResolver @Inject constructor(
 
     private fun open(url: String): HttpURLConnection? {
         val proxy = ProxyUtils.connectionProxy(userPreferences)
-        val conn = if (proxy != null) URL(url).openConnection(proxy) else URL(url).openConnection()
+        val conn = if (proxy != null) URI(url).toURL().openConnection(proxy) else URI(url).toURL().openConnection()
         conn as HttpURLConnection
         conn.connectTimeout = CONNECT_TIMEOUT_MS
         conn.readTimeout = READ_TIMEOUT_MS

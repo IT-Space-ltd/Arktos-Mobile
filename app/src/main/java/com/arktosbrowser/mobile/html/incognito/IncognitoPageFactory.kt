@@ -25,6 +25,7 @@ import io.reactivex.rxjava3.core.Single
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileWriter
+import java.net.URI
 import java.net.URL
 import javax.inject.Inject
 
@@ -84,7 +85,7 @@ class IncognitoPageFactory @Inject constructor(
                                     return@forEachIndexed
                                 }
 
-                                val url = URL(element.replaceFirst("www.", ""))
+                                val url = URI(element.replaceFirst("www.", "")).toURL()
                                 val encoded = bitmapToBase64(createIconByName(url.getHost().first().uppercaseChar()))
                                 val src = shortcutIcons.resolve(element) ?: "data:image/png;base64,$encoded"
                                 id("link" + (index + 1)){ attr("src", src)}

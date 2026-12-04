@@ -8,7 +8,7 @@ import io.reactivex.rxjava3.core.Single
 /**
  * A repository for search suggestions.
  */
-interface SuggestionsRepository {
+fun interface SuggestionsRepository {
 
     /**
      * Creates a [Single] that fetches the search suggestion results for the provided query.

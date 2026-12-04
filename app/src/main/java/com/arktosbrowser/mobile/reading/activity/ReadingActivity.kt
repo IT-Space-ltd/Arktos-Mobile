@@ -59,6 +59,7 @@ import org.jsoup.Jsoup
 import java.io.File
 import java.io.IOException
 import java.net.Proxy
+import java.net.URI
 import java.net.URL
 import java.util.Locale
 import javax.inject.Inject
@@ -146,7 +147,7 @@ class ReadingActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     // bare URL.openStream() would bypass Tor/I2P/manual
                     // proxying.
                     val proxy = ProxyUtils.connectionProxy(userPreferences)
-                    val pageUrl = URL(url)
+                    val pageUrl = URI(url).toURL()
                     val htmlData = (if (proxy != null) pageUrl.openConnection(proxy)
                         else pageUrl.openConnection()).inputStream
                         .bufferedReader()
@@ -326,6 +327,7 @@ class ReadingActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                                 Html.fromHtml(translated, Html.FROM_HTML_MODE_COMPACT)
                             dismissProgressDialog()
                         } catch (ignored: Exception) {
+                            // Malformed translation markup leaves the original article text in place.
                         }
                     }
                 }
@@ -360,8 +362,12 @@ class ReadingActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         bodyView.textSize = getTextSize(size)
                     }
 
-                    override fun onStartTrackingTouch(arg0: SeekBar) {}
-                    override fun onStopTrackingTouch(arg0: SeekBar) {}
+                    override fun onStartTrackingTouch(arg0: SeekBar) {
+                        // Live preview already updates while dragging; no extra start action is needed.
+                    }
+                    override fun onStopTrackingTouch(arg0: SeekBar) {
+                        // The final value is committed by the dialog action, not by touch release.
+                    }
                 })
                 bar.max = 5
                 bar.progress = textSizeIndex
@@ -478,9 +484,13 @@ class ReadingActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 ?: TextToSpeech.LANG_NOT_SUPPORTED
 
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String) {}
+                override fun onStart(utteranceId: String) {
+                    // Speech start does not change the reading UI.
+                }
                 @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-                override fun onError(utteranceId: String) {}
+                override fun onError(utteranceId: String) {
+                    // Reading failure is non-fatal; the article remains visible.
+                }
                 override fun onDone(utteranceId: String) {
                     runOnUiThread {
                         reading = false

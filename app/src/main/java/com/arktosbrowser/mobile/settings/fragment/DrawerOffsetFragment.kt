@@ -38,7 +38,7 @@ class DrawerOffsetFragment : Fragment(R.layout.fragment_drawer_offset) {
 
         rv.layoutParams = params
 
-        view.findViewById<Slider>(R.id.seekBar).addOnChangeListener { slider, value, fromUser ->
+        view.findViewById<Slider>(R.id.seekBar).addOnChangeListener { _, value, _ ->
             if(userPreferences.stackFromBottom){
                 params.setMargins(0, 0, 0, value.toInt() * 10)
             }

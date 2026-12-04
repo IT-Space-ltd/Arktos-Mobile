@@ -988,7 +988,7 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             // touching the bar in that window must not NPE.
             val currentView = tabsManager.currentTab
             if (currentView?.url?.contains("data:text/html;charset=utf-8") == true) {
-
+                // Generated/internal pages do not have a user-visible URL to restore into the bar.
             } else if (!hasFocus) {
                 currentView?.let {
                     setIsLoading(it.progress < 100)
@@ -1013,15 +1013,10 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
         override fun onPreFocus() {
             val currentView = tabsManager.currentTab ?: return
             val url = currentView.url
-            if (!url.isSpecialUrl()) {
-                if (searchView?.hasFocus() == false) {
-                    if (url.contains("data:text/html") || url == "about:blank") {
-
-                    } else {
-                        searchView?.setText(url)
-                    }
-
-                }
+            if (!url.isSpecialUrl() && searchView?.hasFocus() == false &&
+                !url.contains("data:text/html") && url != "about:blank"
+            ) {
+                searchView?.setText(url)
             }
         }
     }
@@ -1771,10 +1766,8 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
     }
 
     fun getScreenSize(): Int{
-        var size: Point = Point()
-        var extra = 0
+        val size = Point()
         var height = 0
-        var barHeight = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = windowManager.currentWindowMetrics.bounds
             size.x = bounds.width()
@@ -1784,18 +1777,13 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
             getWindowManager().getDefaultDisplay().getSize(size)
         }
         Log.d("displayMetrics", size.y.toString())
-        var resources = getResources()
-        var resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
+        val resources = getResources()
+        val resourceId = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         if (resourceId > 0) {
             height= resources.getDimensionPixelSize(resourceId)
         }
 
-        if(userPreferences.showTabsInDrawer){
-            barHeight = 48
-        }
-        else{
-            barHeight = 72
-        }
+        val barHeight = if(userPreferences.showTabsInDrawer) 48 else 72
 
         return size.y - barHeight - height
     }
@@ -2046,19 +2034,15 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
 
         } //Reset theme without needing a restart
         else if(userPreferences.navbarColChoice == ChooseNavbarCol.NONE){
-            var currentColor = Color.WHITE
             val resolvedTheme = userPreferences.resolvedTheme(this)
-            if(resolvedTheme == AppTheme.ARKTOS_DARK && !isIncognito()){
-                currentColor = ContextCompat.getColor(this, R.color.arktos_navy)
-            }
-            else if(!resolvedTheme.isDark && !isIncognito()){
-                currentColor = ContextCompat.getColor(this, R.color.primary_color)
-            }
-            else if(resolvedTheme == AppTheme.DARK || isIncognito()){
-                currentColor = ContextCompat.getColor(this, R.color.primary_color_dark)
-            }
-            else{
-                currentColor = ContextCompat.getColor(this, R.color.black)
+            val currentColor = when {
+                resolvedTheme == AppTheme.ARKTOS_DARK && !isIncognito() ->
+                    ContextCompat.getColor(this, R.color.arktos_navy)
+                !resolvedTheme.isDark && !isIncognito() ->
+                    ContextCompat.getColor(this, R.color.primary_color)
+                resolvedTheme == AppTheme.DARK || isIncognito() ->
+                    ContextCompat.getColor(this, R.color.primary_color_dark)
+                else -> ContextCompat.getColor(this, R.color.black)
             }
             changeToolbarBackground(null, null)
             tabBackground?.tint(currentColor)
@@ -2240,11 +2224,11 @@ abstract class BrowserActivity : ThemableBrowserActivity(), BrowserView, UIContr
      * @param runnable an optional runnable to run after the drawers are closed.
      */
     protected fun closeDrawers(runnable: (() -> Unit)?) {
-        if (!binding.drawerLayout.isDrawerOpen(binding.leftDrawer) && !binding.drawerLayout.isDrawerOpen(binding.rightDrawer)) {
-            if (runnable != null) {
-                runnable()
-                return
-            }
+        if (!binding.drawerLayout.isDrawerOpen(binding.leftDrawer) &&
+            !binding.drawerLayout.isDrawerOpen(binding.rightDrawer) && runnable != null
+        ) {
+            runnable()
+            return
         }
         binding.drawerLayout.closeDrawers()
 

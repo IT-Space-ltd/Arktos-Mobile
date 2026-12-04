@@ -103,6 +103,7 @@ class BookmarksDrawerView @JvmOverloads constructor(
                         return true
                     }    override fun onSwiped(viewHolder: RecyclerView.ViewHolder,
                                                direction: Int) {
+                        // Bookmarks are reordered by drag only; swipe is intentionally disabled.
                     }
                 }
 
@@ -422,7 +423,7 @@ class BookmarksDrawerView @JvmOverloads constructor(
                 }
             }
 
-            bookmarks.forEachIndexed { index, element ->
+            bookmarks.forEachIndexed { index, _ ->
                 when(bookmarks[index].bookmark){
                     is Bookmark.Entry -> {
                         bookmarkManager.moveBookmark(bookmarks[index].bookmark as Bookmark.Entry, index)

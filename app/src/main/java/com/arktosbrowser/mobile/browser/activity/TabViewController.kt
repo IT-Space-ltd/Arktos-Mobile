@@ -106,7 +106,7 @@ internal class TabViewController(
             try {
                 callback()
             } catch (e: Exception) {
-                logger.log(TAG, "Error hiding custom view", e)
+                logger.log(TAG, ERROR_HIDING_CUSTOM_VIEW, e)
             }
             return
         }
@@ -121,7 +121,6 @@ internal class TabViewController(
         customViewCallback = callback
         customView = view
 
-        //activity.setRequestedOrientation(requestedOrientation)
         activity.requestedOrientation =
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
 
@@ -192,7 +191,7 @@ internal class TabViewController(
                 try {
                     customViewCallback?.invoke()
                 } catch (e: Exception) {
-                    logger.log(TAG, "Error hiding custom view", e)
+                    logger.log(TAG, ERROR_HIDING_CUSTOM_VIEW, e)
                 }
                 customViewCallback = null
             }
@@ -236,7 +235,7 @@ internal class TabViewController(
         try {
             customViewCallback?.invoke()
         } catch (e: Exception) {
-            logger.log(TAG, "Error hiding custom view", e)
+            logger.log(TAG, ERROR_HIDING_CUSTOM_VIEW, e)
         }
 
         customViewCallback = null
@@ -264,6 +263,7 @@ internal class TabViewController(
 
     private companion object {
         private const val TAG = "TabViewController"
+        private const val ERROR_HIDING_CUSTOM_VIEW = "Error hiding custom view"
         private val MATCH_PARENT = LayoutParams(
             LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT
         )

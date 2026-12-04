@@ -36,9 +36,9 @@ class IncognitoActivity : BrowserActivity() {
     }
 
     @Suppress("RedundantOverride")
-    override fun onPause() = super.onPause() // saveOpenTabs();
+    override fun onPause() = super.onPause() // Incognito tabs are intentionally not saved.
 
-    override fun updateHistory(title: String?, url: String) = Unit // addItemToHistory(title, url)
+    override fun updateHistory(title: String?, url: String) = Unit // Incognito history is intentionally not persisted.
 
     override fun isIncognito() = true
 

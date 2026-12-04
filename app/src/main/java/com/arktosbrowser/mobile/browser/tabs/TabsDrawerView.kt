@@ -54,7 +54,7 @@ class TabsDrawerView @JvmOverloads constructor(
                         return true
                     }    override fun onSwiped(viewHolder: RecyclerView.ViewHolder,
                                                direction: Int) {
-
+                        // Tabs are reordered by drag only; swipe is intentionally disabled.
                     }
                 }
 

@@ -189,7 +189,7 @@ class SyncRepository @Inject constructor(
             for (i in 0 until arr.length()) {
                 val op = arr.getJSONObject(i)
                 val body = op.optJSONObject("body") ?: continue
-                if (applyBody(storeName, op.optString("scope", ""), body)) {
+                if (applyBody(storeName, body)) {
                     ArktosCore.syncMarkApplied(dataRoot, op.optString("op_id"))
                     applied++
                 }
@@ -300,7 +300,7 @@ class SyncRepository @Inject constructor(
 
     // ── Op-body application ──────────────────────────────────────────
 
-    private fun applyBody(storeName: String, scope: String, body: JSONObject): Boolean {
+    private fun applyBody(storeName: String, body: JSONObject): Boolean {
         return try {
             when (storeName) {
                 "bookmarks" -> applyBookmark(body)

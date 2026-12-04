@@ -274,7 +274,7 @@ class GeckoPage(
                 generatedPageOriginalUrl = url
                 session.load(
                     GeckoSession.Loader().data(
-                        inlineAssetUrls(html).toByteArray(Charsets.UTF_8), "text/html"
+                        inlineAssetUrls(html).toByteArray(Charsets.UTF_8), MIME_TEXT_HTML
                     )
                 )
             }
@@ -315,7 +315,7 @@ class GeckoPage(
             session.load(
                 GeckoSession.Loader().data(
                     inlineAssetUrls(ChangelogPage.applyDarkTheme(raw, dark))
-                        .toByteArray(Charsets.UTF_8), "text/html"
+                        .toByteArray(Charsets.UTF_8), MIME_TEXT_HTML
                 )
             )
         }
@@ -844,7 +844,7 @@ class GeckoPage(
         session.load(
             GeckoSession.Loader().data(
                 inlineAssetUrls(errorPages.interstitialHtml(page, originalUrl))
-                    .toByteArray(Charsets.UTF_8), "text/html"
+                    .toByteArray(Charsets.UTF_8), MIME_TEXT_HTML
             )
         )
     }
@@ -952,7 +952,7 @@ class GeckoPage(
                     activity.window.decorView.post {
                         session.load(
                             GeckoSession.Loader().data(
-                                inlineAssetUrls(html).toByteArray(Charsets.UTF_8), "text/html"
+                                inlineAssetUrls(html).toByteArray(Charsets.UTF_8), MIME_TEXT_HTML
                             )
                         )
                     }
@@ -1368,6 +1368,7 @@ class GeckoPage(
     companion object {
         private const val TAG = "GeckoPage"
         private const val STATE_KEY = "GECKO_SESSION_STATE"
+        private const val MIME_TEXT_HTML = "text/html"
 
         // Bundled-artwork references inside generated pages — see
         // inlineAssetUrls.

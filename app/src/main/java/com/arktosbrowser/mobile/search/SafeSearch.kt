@@ -18,6 +18,8 @@ package com.arktosbrowser.mobile.search
  */
 object SafeSearch {
 
+    private const val SEARCH_PATH = "/search"
+
     /**
      * One engine's strict-filtering rule: which hosts and path prefix it
      * applies to and the query pair that forces strict results.
@@ -42,14 +44,14 @@ object SafeSearch {
     private val RULES = listOf(
         // google.<tld> under an optional www. — the "google." prefix
         // covers google.com, google.co.uk, google.com.au, …
-        Rule({ it.startsWith("google.") }, "/search", null, "safe", "active"),
-        Rule(hostIsOrEndsWith("bing.com"), "/search", null, "adlt", "strict"),
+        Rule({ it.startsWith("google.") }, SEARCH_PATH, null, "safe", "active"),
+        Rule(hostIsOrEndsWith("bing.com"), SEARCH_PATH, null, "adlt", "strict"),
         // DuckDuckGo searches at the root path (and /html/, /lite/), so
         // only rewrite URLs that already carry a query term.
         Rule({ it == "duckduckgo.com" || it.endsWith(".duckduckgo.com") || it == "duck.com" },
             "/", "q", "kp", "1"),
         Rule({ hostIsOrEndsWith("yandex.ru")(it) || hostIsOrEndsWith("yandex.com")(it) },
-            "/search", null, "family", "1"),
+            SEARCH_PATH, null, "family", "1"),
         Rule(hostIsOrEndsWith("yandex.ru"), "/yandsearch", null, "family", "1")
     )
 

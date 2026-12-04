@@ -247,7 +247,7 @@ class PopUpClass {
         val adapter = MenuItemAdapter(view.context, finalMenu)
         list = popupView.findViewById(R.id.menuList)
         list?.adapter = adapter
-        list?.setOnItemClickListener { parent, listView, position, id ->
+        list?.setOnItemClickListener { _, _, position, _ ->
             if(finalMenu[position] !is MenuItemClass){
                 return@setOnItemClickListener
             }
@@ -340,7 +340,7 @@ class PopUpClass {
                             val dialogLayout = inflater.inflate(R.layout.dialog_edit_text, null)
                             val editText = dialogLayout.findViewById<EditText>(R.id.dialog_edit_text)
                             builder.setView(dialogLayout)
-                            builder.setPositiveButton("OK") { dialogInterface, i -> currentTab.loadUrl("javascript:(function() {" + editText.text.toString() + "})()") }
+                            builder.setPositiveButton("OK") { _, _ -> currentTab.loadUrl("javascript:(function() {" + editText.text.toString() + "})()") }
                             builder.show()
 
                         }, DialogItem(
@@ -357,7 +357,7 @@ class PopUpClass {
                                 val editText = dialogLayout.findViewById<EditText>(R.id.dialog_multi_line)
                                 editText.setText(profile.getCookie(currentTab.url))
                                 builder.setView(dialogLayout)
-                                builder.setPositiveButton("OK") { dialogInterface, i ->
+                                builder.setPositiveButton("OK") { _, _ ->
                                     val cookiesList = editText.text.toString().split(";")
                                     cookiesList.forEach { item ->
                                         profile.setCookie(currentTab.url, item)

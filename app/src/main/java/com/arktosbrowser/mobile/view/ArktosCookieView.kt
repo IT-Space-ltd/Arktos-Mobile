@@ -388,10 +388,6 @@ class ArktosCookieView(
 
         arktosCookieWebClient.updatePreferences()
 
-        val modifiesHeaders = userPreferences.doNotTrackEnabled
-            || userPreferences.saveDataEnabled
-            || userPreferences.removeIdentifyingHeadersEnabled
-
         DoNotTrackPolicy.applyTo(requestHeaders, userPreferences.doNotTrackEnabled)
 
         if (userPreferences.saveDataEnabled) {
@@ -750,7 +746,6 @@ class ArktosCookieView(
             // User has been notified
             return
         }
-        //webView?.reload()
         arktosCookieWebClient.reloadIncludingErrorPage(webView)
     }
 
@@ -995,8 +990,6 @@ class ArktosCookieView(
     }
 
     override fun createWebPagePrint() {
-        /*if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT)
-            return;*/
         val webView = webView ?: return
         val printManager: PrintManager = activity.getSystemService(Context.PRINT_SERVICE) as PrintManager
         val jobName: String = " Document"

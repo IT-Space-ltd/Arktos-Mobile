@@ -97,13 +97,13 @@ class LightningDownloadListener(context: Activity) : DownloadListener {
     private fun triggerDownload(url: String, userAgent: String, contentDisposition: String, mimetype: String, downloadSize: String, fileName: String) {
         val checkBoxView = View.inflate(mActivity, R.layout.download_dialog, null)
         val checkBox = checkBoxView.findViewById<View>(R.id.checkbox) as CheckBox
-        checkBox.setOnCheckedChangeListener { buttonView, isChecked ->
+        checkBox.setOnCheckedChangeListener { _, isChecked ->
             userPreferences!!.showDownloadConfirmation = !isChecked
         }
         checkBox.text = mActivity.resources.getString(R.string.dont_ask_again)
 
         val dialogClickListener =
-            DialogInterface.OnClickListener { dialog: DialogInterface?, which: Int ->
+            DialogInterface.OnClickListener { _: DialogInterface?, which: Int ->
                 when (which) {
                     DialogInterface.BUTTON_POSITIVE -> downloadHandler!!.onDownloadStart(
                         mActivity,
@@ -129,6 +129,7 @@ class LightningDownloadListener(context: Activity) : DownloadListener {
                     }
 
                     DialogInterface.BUTTON_NEGATIVE -> {
+                        // Cancel relies on the dialog's default dismiss behavior.
                     }
                 }
             }

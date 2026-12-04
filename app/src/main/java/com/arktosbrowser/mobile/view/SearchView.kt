@@ -16,7 +16,7 @@ class SearchView @JvmOverloads constructor(
     defStyleAttr: Int = R.attr.autoCompleteTextViewStyle
 ) : AppCompatAutoCompleteTextView(context, attrs, defStyleAttr) {
 
-    interface PreFocusListener {
+    fun interface PreFocusListener {
         fun onPreFocus()
     }
 

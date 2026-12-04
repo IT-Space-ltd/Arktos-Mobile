@@ -23,26 +23,26 @@ import dagger.Module
  * Dependency injection module used to bind implementations to interfaces.
  */
 @Module
-abstract class AppBindsModule {
+interface AppBindsModule {
 
     @Binds
-    abstract fun provideBookmarkModel(rustBookmarkRepository: RustBookmarkRepository): BookmarkRepository
+    fun provideBookmarkModel(rustBookmarkRepository: RustBookmarkRepository): BookmarkRepository
 
     @Binds
-    abstract fun provideDownloadsModel(rustDownloadsRepository: RustDownloadsRepository): DownloadsRepository
+    fun provideDownloadsModel(rustDownloadsRepository: RustDownloadsRepository): DownloadsRepository
 
     @Binds
-    abstract fun providesHistoryModel(rustHistoryRepository: RustHistoryRepository): HistoryRepository
+    fun providesHistoryModel(rustHistoryRepository: RustHistoryRepository): HistoryRepository
 
     @Binds
-    abstract fun providesJavaScriptModel(rustJavaScriptRepository: RustJavaScriptRepository): JavaScriptRepository
+    fun providesJavaScriptModel(rustJavaScriptRepository: RustJavaScriptRepository): JavaScriptRepository
 
     @Binds
-    abstract fun providesAdBlockAllowListModel(rustAllowListRepository: RustAllowListRepository): AdBlockAllowListRepository
+    fun providesAdBlockAllowListModel(rustAllowListRepository: RustAllowListRepository): AdBlockAllowListRepository
 
     @Binds
-    abstract fun providesAllowListModel(sessionAllowListModel: SessionAllowListModel): AllowListModel
+    fun providesAllowListModel(sessionAllowListModel: SessionAllowListModel): AllowListModel
 
     @Binds
-    abstract fun providesSslWarningPreferences(sessionSslWarningPreferences: SessionSslWarningPreferences): SslWarningPreferences
+    fun providesSslWarningPreferences(sessionSslWarningPreferences: SessionSslWarningPreferences): SslWarningPreferences
 }

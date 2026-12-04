@@ -32,7 +32,6 @@ class SearchWidget : AppWidgetProvider() {
                     context.packageName,
                     R.layout.search_widget
             ).apply {
-                //setOnClickPendingIntent(R.id.search_widget_button, pendingIntent)
             }
 
 

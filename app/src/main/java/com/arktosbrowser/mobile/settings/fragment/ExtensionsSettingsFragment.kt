@@ -64,7 +64,7 @@ class ExtensionsSettingsFragment : AbstractSettingsFragment() {
         }
 
 
-        builderSingle.setAdapter(arrayAdapter) { dialog: DialogInterface?, which: Int ->
+        builderSingle.setAdapter(arrayAdapter) { _: DialogInterface?, which: Int ->
             javascriptRepository.deleteJavaScriptEntry(jsList[which].name)
                     .subscribeOn(databaseScheduler)
                     .observeOn(mainScheduler)
@@ -76,7 +76,7 @@ class ExtensionsSettingsFragment : AbstractSettingsFragment() {
                     }
         }
 
-        builderSingle.setPositiveButton(resources.getString(R.string.action_cancel)) { dialog: DialogInterface, which: Int -> dialog.dismiss() }
+        builderSingle.setPositiveButton(resources.getString(R.string.action_cancel)) { dialog: DialogInterface, _: Int -> dialog.dismiss() }
         builderSingle.show()
     }
 

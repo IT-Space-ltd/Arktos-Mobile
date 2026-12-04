@@ -83,8 +83,8 @@ object DownloadHttpProbe {
         var hops = 0
         while (hops <= MAX_REDIRECTS) {
             val connection = try {
-                (if (proxy != null) URL(current).openConnection(proxy)
-                else URL(current).openConnection()) as? HttpURLConnection
+                (if (proxy != null) URI(current).toURL().openConnection(proxy)
+                else URI(current).toURL().openConnection()) as? HttpURLConnection
             } catch (e: Exception) {
                 null
             } ?: return null

@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.ImageButton
 import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -201,7 +202,9 @@ class DownloadsActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty() && name != file.name) {
-                    runCatching { file.renameTo(File(file.parent, name)) }
+                    val renamed = runCatching { file.renameTo(File(file.parent, name)) }
+                        .getOrDefault(false)
+                    if (!renamed) showFileOperationFailed()
                 }
                 reload()
             }
@@ -209,9 +212,16 @@ class DownloadsActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun showFileOperationFailed() {
+        Toast.makeText(this, R.string.downloads_file_operation_failed, Toast.LENGTH_SHORT).show()
+    }
+
     private fun delete(row: Row, removeFile: Boolean = true) {
         runCatching { getSystemService(DownloadManager::class.java)?.remove(row.id) }
-        if (removeFile) fileOf(row)?.delete()
+        if (removeFile) {
+            val file = fileOf(row)
+            if (file != null && file.exists() && !file.delete()) showFileOperationFailed()
+        }
         Completable.fromAction {
             injector.downloadsRepository().deleteDownload(row.uri).blockingGet()
         }.subscribeOn(Schedulers.io()).subscribe { }

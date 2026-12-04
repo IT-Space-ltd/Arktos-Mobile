@@ -291,7 +291,9 @@ class BlocklistLoader @Inject constructor(
                     custom = true
                 )
             )
-            HostsSourceType.Default -> {}
+            HostsSourceType.Default -> {
+                // The built-in list is already present in the engine; no subscription row is needed.
+            }
         }
     }
 

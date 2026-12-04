@@ -145,7 +145,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain"))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(MIME_TEXT_PLAIN))
         }
         tabsImportFilePicker.launch(intent)
     }
@@ -206,7 +206,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
     private fun showExportTabsDialog() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"
+            type = MIME_TEXT_PLAIN
             putExtra(Intent.EXTRA_TITLE, "TabsExport.txt")
         }
         tabsExportFilePicker.launch(intent)
@@ -236,7 +236,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
         builder.setMessage(getString(R.string.clear))
 
 
-        builder.setPositiveButton(resources.getString(R.string.action_ok)) { dialogInterface, which ->
+        builder.setPositiveButton(resources.getString(R.string.action_ok)) { _, _ ->
             Toast.makeText(
                 getActivity(),
                 R.string.reset_settings, Toast.LENGTH_LONG
@@ -258,7 +258,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
     private fun showExportSettingsDialog() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"
+            type = MIME_TEXT_PLAIN
             putExtra(Intent.EXTRA_TITLE, "SettingsExport.txt")
         }
         settingsExportFilePicker.launch(intent)
@@ -321,7 +321,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
     private fun showExportBookmarksDialog() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"
+            type = MIME_TEXT_PLAIN
             putExtra(Intent.EXTRA_TITLE, "BookmarksExport.txt")
         }
         bookmarkExportFilePicker.launch(intent)
@@ -400,7 +400,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
             type = "*/*"
             putExtra(
                 Intent.EXTRA_MIME_TYPES, arrayOf(
-                    "text/plain"
+                    MIME_TEXT_PLAIN
                 )
             )
         }
@@ -693,7 +693,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
             putExtra(
                 Intent.EXTRA_MIME_TYPES, arrayOf(
                     "text/html",
-                    "text/plain"
+                    MIME_TEXT_PLAIN
                 )
             )
         }
@@ -752,6 +752,7 @@ class ExportSettingsFragment : AbstractSettingsFragment() {
     companion object {
 
         private const val TAG = "BookmarkSettingsFrag"
+        private const val MIME_TEXT_PLAIN = "text/plain"
 
         private const val SETTINGS_BOOKMARK_SORT_DATE = "bookmark_sort_date"
         private const val SETTINGS_EXPORT = "export_bookmark"

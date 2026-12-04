@@ -19,6 +19,8 @@ import io.reactivex.rxjava3.kotlin.plusAssign
 import io.reactivex.rxjava3.kotlin.subscribeBy
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.InetAddress
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -240,7 +242,11 @@ class RankListLoader @Inject constructor(
             val file = File(rankDir(), source.fileName)
             if (file.exists() && ArktosCore.rankFileEntries(source.fileName) == 0L) {
                 logger.log(TAG, "${source.fileName} yielded no usable entries — dropping it")
-                file.delete()
+                try {
+                    Files.delete(file.toPath())
+                } catch (e: IOException) {
+                    logger.log(TAG, "Unable to drop unusable rank list ${source.fileName}", e)
+                }
                 failed = true
             }
         }
@@ -359,12 +365,11 @@ class RankListLoader @Inject constructor(
                     sink.writeAll(chunk)
                 }
             }
-            target.delete()
-            if (!tmp.renameTo(target)) {
-                throw IOException("Unable to commit ${target.name}")
-            }
+            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
-            tmp.delete()
+            if (tmp.exists()) {
+                runCatching { Files.deleteIfExists(tmp.toPath()) }
+            }
         }
     }
 

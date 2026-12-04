@@ -2,6 +2,6 @@
 // Copyright Arktos contributors
 package com.arktosbrowser.mobile.browser.activity
 
-interface OnKeyboardVisibilityListener {
+fun interface OnKeyboardVisibilityListener {
     fun onVisibilityChanged(visible: Boolean)
 }

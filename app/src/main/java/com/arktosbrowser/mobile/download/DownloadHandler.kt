@@ -177,7 +177,7 @@ class DownloadHandler @Inject constructor(
         if (risk.isRisky) {
             warnRiskyDownload(context, fileName, risk) {
                 performEnqueue(
-                    context, url, fileName, effectiveMime, contentSize,
+                    url, fileName, effectiveMime, contentSize,
                     userAgent, cookies, referer, probe
                 )
             }
@@ -185,7 +185,7 @@ class DownloadHandler @Inject constructor(
         }
 
         performEnqueue(
-            context, url, fileName, effectiveMime, contentSize,
+            url, fileName, effectiveMime, contentSize,
             userAgent, cookies, referer, probe
         )
     }
@@ -228,7 +228,6 @@ class DownloadHandler @Inject constructor(
     }
 
     private fun performEnqueue(
-        context: Activity,
         url: String,
         fileName: String,
         effectiveMime: String,

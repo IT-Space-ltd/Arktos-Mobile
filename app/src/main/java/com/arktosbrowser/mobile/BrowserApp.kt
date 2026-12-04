@@ -100,6 +100,7 @@ class BrowserApp : Application() {
                     ex.javaClass.simpleName + '_' + System.currentTimeMillis() + ".txt"
                 ).printWriter().use { w -> ex.printStackTrace(w) }
             } catch (_: Throwable) {
+                // Crash reporting is best-effort and must never mask the original crash.
             }
 
             // DIAG — also drop a copy into the public Downloads dir via
@@ -121,6 +122,7 @@ class BrowserApp : Application() {
                         ?.use { it.write(trace.toByteArray()) }
                 }
             } catch (_: Throwable) {
+                // Crash reporting is best-effort and must never mask the original crash.
             }
 
             // DIAG — surface the trace on screen in a :crash-process
@@ -138,6 +140,7 @@ class BrowserApp : Application() {
                         )
                 )
             } catch (_: Throwable) {
+                // Crash reporting is best-effort and must never mask the original crash.
             }
 
             if (defaultHandler != null) {

@@ -94,7 +94,7 @@ class ParentalControlSettingsFragment : AbstractSettingsFragment() {
                 .setTitle(R.string.enter_password)
                 .setView(dialogView)
                 .setCancelable(false)
-                .setNegativeButton(R.string.action_back) { dialog, which ->
+                .setNegativeButton(R.string.action_back) { _, _ ->
                     val settings = Intent(activity, SettingsActivity::class.java)
                     settings.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
                     startActivity(settings)
@@ -167,8 +167,6 @@ class ParentalControlSettingsFragment : AbstractSettingsFragment() {
         // Limit the number of characters since the port needs to be of type int
         // Use input filters to limit the EditText length and determine the max
         // length by using length of integer MAX_VALUE
-        val maxCharacters = Integer.MAX_VALUE.toString().length
-
         blockedSites.text = userPreferences.siteBlockNames
 
         BrowserDialog.showCustomDialog(activity) {
@@ -215,7 +213,7 @@ class ParentalControlSettingsFragment : AbstractSettingsFragment() {
 
     private fun updatePasswordChoice(choice: PasswordChoice, activity: Activity, summaryUpdater: SummaryUpdater) {
         if (choice == PasswordChoice.CUSTOM) {
-            showPasswordTextPicker(activity, summaryUpdater)
+            showPasswordTextPicker(activity)
         }
         else{
             summaryUpdater.updateSummary(resources.getString(R.string.none))
@@ -225,7 +223,7 @@ class ParentalControlSettingsFragment : AbstractSettingsFragment() {
         summaryUpdater.updateSummary(choice.toSummary())
     }
 
-    private fun showPasswordTextPicker(activity: Activity, summaryUpdater: SummaryUpdater) {
+    private fun showPasswordTextPicker(activity: Activity) {
         val v = activity.layoutInflater.inflate(R.layout.password, null)
         val passwordText = v.findViewById<TextView>(R.id.password)
 

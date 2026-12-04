@@ -89,7 +89,6 @@ class ThemeSettingsFragment : AbstractSettingsFragment() {
             }
             setPositiveButton(resources.getString(R.string.action_ok)) { _, _ ->
                 if (currentTheme != userPreferences.useTheme) {
-                    //activity.onBackPressed()
                     val intent = Intent(activity, MainActivity::class.java)
                     startActivity(intent)
                 }
@@ -142,9 +141,8 @@ class ThemeSettingsFragment : AbstractSettingsFragment() {
                 .initialColor(initColor)
                 .wheelType(ColorPickerView.WHEEL_TYPE.FLOWER)
                 .density(12)
-                .setOnColorSelectedListener { /*selectedColor -> activity.toast("onColorSelected: 0x" + Integer.toHexString(selectedColor))*/ }
-                .setPositiveButton("ok") { dialog, selectedColor, allColors -> userPreferences.colorNavbar = selectedColor }
-                .setNegativeButton("cancel") { dialog, which -> }
+                .setPositiveButton("ok") { _, selectedColor, _ -> userPreferences.colorNavbar = selectedColor }
+                .setNegativeButton("cancel") { _, _ -> }
                 .build()
                 .show()
     }

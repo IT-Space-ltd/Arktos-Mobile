@@ -118,23 +118,11 @@ class ProxyUtils @Inject constructor(
 
         @JvmStatic
         fun sanitizeProxyChoice(choice: ProxyChoice, activity: Activity): ProxyChoice {
-            var choice = choice
-            when (choice) {
-                ProxyChoice.ORBOT -> {
-                }
-                ProxyChoice.I2P -> {
-                    val ih = I2PAndroidHelper(activity.application)
-                    if (!ih.isI2PAndroidInstalled()) {
-                        choice = ProxyChoice.NONE
-                        ih.promptToInstall(activity)
-                    }
-                }
-                ProxyChoice.MANUAL -> {
-                }
-                else -> {
-                }
-            }
-            return choice
+            if (choice != ProxyChoice.I2P) return choice
+            val ih = I2PAndroidHelper(activity.application)
+            if (ih.isI2PAndroidInstalled()) return choice
+            ih.promptToInstall(activity)
+            return ProxyChoice.NONE
         }
     }
 }

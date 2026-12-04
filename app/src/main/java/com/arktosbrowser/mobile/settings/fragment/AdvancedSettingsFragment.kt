@@ -158,7 +158,7 @@ class AdvancedSettingsFragment : AbstractSettingsFragment() {
                 .setTitle(R.string.translation_endpoint)
                 .setView(dialogView)
                 .setCancelable(false)
-                .setNegativeButton(R.string.action_back) { dialog, which ->
+                .setNegativeButton(R.string.action_back) { _, _ ->
                 }
                 .setPositiveButton(R.string.action_ok
                 ) { _, _ ->

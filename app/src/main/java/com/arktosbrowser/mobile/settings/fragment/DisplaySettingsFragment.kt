@@ -190,9 +190,13 @@ class DisplaySettingsFragment : AbstractSettingsFragment() {
             this.sizeText.text = TextZoom.zoomPercent(index).toString() + "%"
         }
 
-        override fun onStartTrackingTouch(arg0: SeekBar) {}
+        override fun onStartTrackingTouch(arg0: SeekBar) {
+            // The preview updates continuously; no extra start action is needed.
+        }
 
-        override fun onStopTrackingTouch(arg0: SeekBar) {}
+        override fun onStopTrackingTouch(arg0: SeekBar) {
+            // The selected progress is read when the dialog is accepted.
+        }
 
     }
 

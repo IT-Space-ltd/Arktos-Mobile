@@ -28,7 +28,15 @@ When you add an entry here, mirror it in the HTML page.
   loops without changing their behavior, and flattened userscript-host
   registration promise handling.
 
+- Kotlin hygiene and reliability cleanup: removed dead/commented-out
+  code and unused state, made download/rank-list file operations report
+  failures, replaced fragile rename/delete idioms, deduplicated
+  protocol/MIME constants, documented intentional callback no-ops,
+  simplified obsolete SDK branches, and converted single-method
+  interfaces to Kotlin functional interfaces.
+
 1.2.16 — Ad-block list refresh + dependency updates
+
 
 
 - Bundled ad-block hosts.txt refreshed to the latest AdAway upstream

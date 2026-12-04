@@ -68,10 +68,10 @@ class DownloadCompleteReceiver : BroadcastReceiver() {
             status == DownloadManager.STATUS_SUCCESSFUL, downloadedBytes, meta.expectedBytes
         )) {
             DownloadIntegrity.Verdict.COMPLETE -> metaStore.remove(downloadId)
-            DownloadIntegrity.Verdict.TRUNCATED -> retry(context, downloadManager, downloadId, meta, localPath)
+            DownloadIntegrity.Verdict.TRUNCATED -> retry(downloadManager, downloadId, meta, localPath)
             DownloadIntegrity.Verdict.FAILED -> {
                 if (DownloadIntegrity.isRetryableReason(reason)) {
-                    retry(context, downloadManager, downloadId, meta, localPath)
+                    retry(downloadManager, downloadId, meta, localPath)
                 } else {
                     metaStore.remove(downloadId)
                 }
@@ -80,7 +80,6 @@ class DownloadCompleteReceiver : BroadcastReceiver() {
     }
 
     private fun retry(
-        context: Context,
         downloadManager: DownloadManager,
         downloadId: Long,
         meta: DownloadIntegrity.Meta,
@@ -112,7 +111,11 @@ class DownloadCompleteReceiver : BroadcastReceiver() {
             // no file at all and a dead completion notification. The old
             // record goes too, or the Downloads screen shows the "slice"
             // alongside the retry.
-            localPath?.let { File(it).delete() }
+            localPath?.let { path ->
+                if (File(path).exists() && !File(path).delete()) {
+                    logger.log(TAG, "Unable to drop partial download $path")
+                }
+            }
             downloadManager.remove(downloadId)
             metaStore.save(newId, meta.retried())
             logger.log(TAG, "Re-enqueued truncated download of ${meta.url}")
