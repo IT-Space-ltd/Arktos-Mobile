@@ -5,15 +5,15 @@
 
     if (document.querySelector('.amp_r') !== null) {
         var amp = document.getElementsByClassName("amp_r");
-        for (var i = 0; i < amp.length; i++) {
-            amp.item(i).removeAttribute('data-amp');
-            amp.item(i).removeAttribute('data-amp-cur');
-            amp.item(i).removeAttribute('data-amp-title');
-            amp.item(i).removeAttribute('data-amp-vgi');
-            amp.item(i).removeAttribute('ping');
-            amp.item(i).removeAttribute('jsaction');
-            amp.item(i).removeAttribute('oncontextmenu');
-            amp.item(i).classList.remove("amp_r");
+        for (var element of Array.from(amp)) {
+            delete element.dataset.amp;
+            delete element.dataset.ampCur;
+            delete element.dataset.ampTitle;
+            delete element.dataset.ampVgi;
+            element.removeAttribute('ping');
+            element.removeAttribute('jsaction');
+            element.removeAttribute('oncontextmenu');
+            element.classList.remove("amp_r");
         }
     }
 
@@ -21,11 +21,11 @@
     var h = document.getElementsByTagName('html');
     var isAmpDoc = h.length > 0 &&
         (h[0].getAttribute('amp') !== null || h[0].getAttribute('⚡') !== null);
-    if (isAmpDoc && window.location.href.indexOf("amp") !== -1) {
+    if (isAmpDoc && window.location.href.includes("amp")) {
         var eles = document.getElementsByTagName('link');
-        for (var j = 0; j < eles.length; j++) {
-            if (eles[j].getAttribute('rel') === 'canonical') {
-                window.location.replace(eles[j].getAttribute('href'));
+        for (var link of eles) {
+            if (link.getAttribute('rel') === 'canonical') {
+                window.location.replace(link.getAttribute('href'));
             }
         }
     }

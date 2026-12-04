@@ -23,7 +23,13 @@ When you add an entry here, mirror it in the HTML page.
   distinct names, and temporary key/vault files no longer depend on
   ignored rename/delete results.
 
+- Cleaned the remaining XML/JavaScript hygiene findings: removed dead
+  commented-out resources/manifest entries, modernized the AMP cleanup
+  loops without changing their behavior, and flattened userscript-host
+  registration promise handling.
+
 1.2.16 — Ad-block list refresh + dependency updates
+
 
 - Bundled ad-block hosts.txt refreshed to the latest AdAway upstream
   snapshot: drops 816 dead entries (mostly the defunct

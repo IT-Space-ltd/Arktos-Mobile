@@ -24,12 +24,13 @@ function register(bootstrap) {
   // before installing the new set so two can never overlap.
   pendingRegister = pendingRegister
     .catch(() => {})
-    .then(() => (registered ? registered.unregister() : undefined))
-    .catch(() => {})
-    .then(() => {
+    .then(async () => {
+      if (registered) {
+        await registered.unregister().catch(() => {});
+      }
       registered = null;
       if (!bootstrap) return;
-      return browser.contentScripts
+      registered = await browser.contentScripts
         .register({
           matches: ['<all_urls>'],
           js: [{ code: bootstrap }],
@@ -37,10 +38,7 @@ function register(bootstrap) {
           allFrames: true,
           matchAboutBlank: true
         })
-        .then((handle) => {
-          registered = handle;
-        })
-        .catch(() => {});
+        .catch(() => null);
     });
 }
 

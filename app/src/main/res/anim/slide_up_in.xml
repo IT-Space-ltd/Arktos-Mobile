@@ -5,8 +5,4 @@
         android:fromYDelta="100%p"
         android:interpolator="@anim/bezier_decelerate"
         android:toYDelta="0%p" />
-    <!--<alpha-->
-        <!--android:duration="@android:integer/config_mediumAnimTime"-->
-        <!--android:fromAlpha="0.5"-->
-        <!--android:toAlpha="1.0" />-->
 </set>
