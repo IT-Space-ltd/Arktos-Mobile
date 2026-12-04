@@ -45,6 +45,8 @@ import com.arktosbrowser.mobile.i2p.I2PAndroidHelper
 import com.arktosbrowser.mobile.uniffi.StorageException
 import okhttp3.*
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.ThreadPoolExecutor
@@ -227,11 +229,15 @@ private const val ARKTOS_DB_NAME = "arktos.db"
 private const val STORE_KEY_FILE = "arktos_store.key"
 
 /** Move `arktos.db` (+ journals) to `*.unreadable` siblings. */
-private fun quarantineUnreadableStore(dbFile: File) {
+internal fun quarantineUnreadableStore(dbFile: File) {
     for (suffix in listOf("", "-wal", "-shm", "-journal")) {
         val src = File("${dbFile.absolutePath}$suffix")
         if (src.exists()) {
-            src.renameTo(File("${dbFile.absolutePath}.unreadable$suffix"))
+            Files.move(
+                src.toPath(),
+                File("${dbFile.absolutePath}.unreadable$suffix").toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
         }
     }
 }

@@ -120,6 +120,21 @@ class LoginVaultTest {
     }
 
     @Test
+    fun `repeated undecryptable files use separate quarantine copies`() {
+        val dir = tempDir("broken-repeated")
+        val file = File(dir, "logins.db")
+        val wrapper = JceDbKeyWrapper()
+
+        file.writeBytes("first".toByteArray())
+        assertTrue(LoginVault(file, wrapper).all().isEmpty())
+        file.writeBytes("second".toByteArray())
+        assertTrue(LoginVault(file, wrapper).all().isEmpty())
+
+        assertEquals("first", File(dir, "logins.db.broken").readText())
+        assertEquals("second", File(dir, "logins.db.broken-1").readText())
+    }
+
+    @Test
     fun `markUsed updates timestamp`() {
         val vault = LoginVault(File(tempDir("used"), "logins.db"), JceDbKeyWrapper())
         vault.upsert(login(guid = "g1"))

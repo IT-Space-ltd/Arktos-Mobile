@@ -3,10 +3,13 @@
 package com.arktosbrowser.mobile.passwords
 
 import android.content.Context
+import android.util.Log
 import com.arktosbrowser.mobile.database.AndroidKeystoreDbKeyWrapper
 import com.arktosbrowser.mobile.database.DbKeyWrapper
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -84,6 +87,7 @@ class LoginVault(
     companion object {
         /** httpRealm marker on entries that arrived via sync. */
         const val SYNC_REALM = "arktos-sync"
+        private const val TAG = "LoginVault"
     }
 
     fun all(): List<StoredLogin> = synchronized(lock) {
@@ -177,9 +181,11 @@ class LoginVault(
         if (plain == null) {
             // Keystore key rolled over or the blob was tampered with —
             // keep a quarantine copy rather than destroying the data.
-            loginFile.renameTo(
-                File(loginFile.parentFile, "${loginFile.name}.broken")
-            )
+            try {
+                Files.move(loginFile.toPath(), quarantineTarget().toPath())
+            } catch (e: IOException) {
+                Log.w(TAG, "Unable to quarantine unreadable login vault", e)
+            }
             return emptyList()
         }
         return try {
@@ -190,6 +196,17 @@ class LoginVault(
         }
     }
 
+    private fun quarantineTarget(): File {
+        val parent = loginFile.parentFile
+        val base = File(parent, "${loginFile.name}.broken")
+        if (!base.exists()) return base
+        var generation = 1
+        while (File(parent, "${loginFile.name}.broken-$generation").exists()) {
+            generation++
+        }
+        return File(parent, "${loginFile.name}.broken-$generation")
+    }
+
     private fun persist() {
         val array = JSONArray()
         entries.forEach { array.put(it.toJson()) }
@@ -198,12 +215,14 @@ class LoginVault(
         try {
             loginFile.parentFile?.mkdirs()
             tmp.writeBytes(wrapped)
-            if (!tmp.renameTo(loginFile)) {
-                tmp.delete()
-                loginFile.writeBytes(wrapped)
-            }
+            Files.move(tmp.toPath(), loginFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
-            tmp.delete()
+            // Persistence failure leaves the prior vault intact.
+            Log.w(TAG, "Unable to persist login vault", e)
+        } finally {
+            if (tmp.exists()) {
+                runCatching { Files.deleteIfExists(tmp.toPath()) }
+            }
         }
     }
 }

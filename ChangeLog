@@ -17,6 +17,11 @@ When you add an entry here, mirror it in the HTML page.
   external @require entries now execute, requirement downloads share
   the bounded OkHttp path with connection/read timeouts and a size
   cap, and injection no longer races arbitrary page navigation.
+- Hardened corruption recovery for the encrypted store and login
+  vault: quarantine/persistence file moves are checked atomic-style
+  filesystem operations, repeated broken vaults are preserved under
+  distinct names, and temporary key/vault files no longer depend on
+  ignored rename/delete results.
 
 1.2.16 — Ad-block list refresh + dependency updates
 

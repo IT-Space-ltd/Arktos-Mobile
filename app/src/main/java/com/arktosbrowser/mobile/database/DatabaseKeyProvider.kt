@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -134,10 +136,13 @@ class DatabaseKeyProvider(
     private fun writeWrapped(raw: ByteArray) {
         keyFile.parentFile?.mkdirs()
         val tmp = File(keyFile.parentFile, "${keyFile.name}.tmp")
-        tmp.writeBytes(wrapper.wrap(raw))
-        if (!tmp.renameTo(keyFile)) {
-            tmp.delete()
-            keyFile.writeBytes(wrapper.wrap(raw))
+        try {
+            tmp.writeBytes(wrapper.wrap(raw))
+            Files.move(tmp.toPath(), keyFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            if (tmp.exists()) {
+                runCatching { Files.deleteIfExists(tmp.toPath()) }
+            }
         }
     }
 
