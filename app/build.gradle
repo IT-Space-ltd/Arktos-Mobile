@@ -203,7 +203,7 @@ dependencies {
     implementation "org.mozilla.components:lib-fetch-httpurlconnection:158.0"
 
     // dependency injection
-    final def daggerVersion = '2.60.1'
+    final def daggerVersion = '2.61'
     implementation "com.google.dagger:dagger:$daggerVersion"
     ksp "com.google.dagger:dagger-compiler:$daggerVersion"
     compileOnly 'javax.annotation:jsr250-api:1.0'
