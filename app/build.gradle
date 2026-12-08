@@ -187,7 +187,7 @@ dependencies {
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0"
     implementation "androidx.preference:preference-ktx:1.2.1"
     // SEC01 — biometric app-lock method (BiometricPrompt compat).
-    implementation "androidx.biometric:biometric:1.1.0"
+    implementation "androidx.biometric:biometric:1.4.0"
 
     // html parsing for reading mode
     implementation 'org.jsoup:jsoup:1.24.1'
