@@ -103,5 +103,5 @@ socket2 = { version = "=0.6.5", optional = true,
     features = ["all"] }
 x509-parser = { version = "=0.18.1", optional = true }
 safelog = { version = "=0.10.1", optional = true }
-rustls = { version = "=0.23.46", default-features = false, optional = true,
+rustls = { version = "=0.23.48", default-features = false, optional = true,
            features = ["ring", "logging", "std", "tls12"] }
